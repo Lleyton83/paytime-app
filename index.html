@@ -589,7 +589,7 @@ function viewBusta(){
    (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
    '<div class="note">Le imposte sono una stima: il reddito annuo è proiettato da questo mese e le aliquote sono quelle in vigore nel 2026. I valori del CCNL Mobilità/Area Attività Ferroviarie del 22 maggio 2025 valgono fino a giugno 2026: dopo uso l\'ultimo importo noto.</div>'+
    '<h2>Parametri</h2><div class="list">'+
-   '<div class="kv"><div style="min-width:0">Livello B1<div class="sub2">Specialista Tecnico Amministrativo</div></div></div>'+
+   '<div class="kv"><div style="min-width:0">Livello '+esc(CC().livello)+'<div class="sub2">'+esc(CC().qualifica||'figura non impostata (Altro, Archivio CCNL)')+'</div></div></div>'+
    fld('p_min','Minimo mensile (vuoto = da CCNL)',dz(p.minOv))+fld('p_sc','Scatti di anzianità maturati',p.scatti)+
    fld('p_apa','Prossimo scatto dal',p.nextApa,'date')+fld('p_av','Valore di uno scatto (€)',dz(p.apa))+
    fld('p_sp','Salario professionale (€)',dz(p.salProf))+fld('p_ad','Assegno ad personam (€)',dz(p.adp))+
