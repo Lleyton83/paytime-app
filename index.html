@@ -499,7 +499,10 @@ function fixedPay(y,mi){
   let sc=p.scatti||0;
   if(p.nextApa){let dt=new Date(p.nextApa+'T00:00');while(dt<=ms&&sc<(cc.apaMax||7)){sc++;dt=new Date(dt.getFullYear()+2,dt.getMonth(),dt.getDate())}}
   const nw=p.dal&&p.salProf2!=null&&new Date(p.dal+'T00:00')<=ms,sp=nw?p.salProf2:p.salProf;
-  return {min:mn,sc,scV:sc*p.apa,sal:sp,adp:p.adp,tot:mn+sc*p.apa+sp+p.adp};
+  const pre=cc.pre,preOn=!!(pre&&pre.fino&&ms<new Date(pre.fino+'T00:00'));
+  if(preOn&&p.minOv==null&&pre.minimi&&pre.minimi.length){mn=pre.minimi[0][1];pre.minimi.forEach(q=>{if(new Date(q[0]+'T00:00')<=ms)mn=q[1]})}
+  const sp2=preOn&&pre.salProf!=null?pre.salProf:sp,av=preOn&&pre.apa!=null?pre.apa:p.apa;
+  return {min:mn,sc,scV:sc*av,sal:sp2,adp:p.adp,tot:mn+sc*av+sp2+p.adp,pre:preOn};
 }
 function nightMin(B,C){if(B==null||C==null)return 0;const e=C<B?C+1440:C;let t=0;
   [[0,360],[1320,1800],[2760,2880]].forEach(w=>{t+=Math.max(0,Math.min(e,w[1])-Math.max(B,w[0]))});return t}
@@ -548,11 +551,15 @@ function calcBusta(y,mi){
   const R=14*(fx.tot*kInps-fx.tot*(p.fondo||0)/100)-12*altre;
   const ir=irpefAnn(R);let ul=0;
   if(p.cuneo&&R>20000)ul=R<=32000?1000:R<=40000?1000*(40000-R)/8000:0;
-  if(p.ulM!=null)ul=p.ulM*12;const netta=Math.max(0,ir.lor-ir.d-ul),irM=R>0?netta*taxM/R:0;
+  if(p.ulM!=null)ul=p.ulM*12;const netta=Math.max(0,ir.lor-ir.d-ul);let irM=R>0?netta*taxM/R:0,cong=null;
+  if(mi===11){const HH=st.settings.hist||{};let ok=true,ytd=0,yl=0,yd=0;
+    for(let i=0;i<11;i++){const h=HH[i];if(!h||h.imp==null||h.il==null){ok=false;break}ytd+=h.imp;yl+=h.il;yd+=h.dt||0}
+    if(ok){const A=ytd+taxM,ia=irpefAnn(A),ula=(p.cuneo&&A>20000)?(A<=32000?1000:A<=40000?1000*(40000-A)/8000:0):0;
+      irM=Math.max(0,ia.lor-ia.d-ula-(yl-yd));cong={A,lor:ia.lor,det:ia.d+ula,yl,yd}}}
   const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
   const lordo=fx.tot+extraM+variab+prem+trV;
   const trattenute=inps+fondo+altre+irM+addM;
-  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
+  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
 }
 function viewBusta(){
   $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
@@ -576,7 +583,7 @@ function viewBusta(){
   if(b.trV)rows.push(row('Indennità di trasferta',EUR2(b.trV),'esente '+EUR2(b.trV-b.trTax)+', imponibile '+EUR2(b.trTax)));
   const det=[row('Contributi INPS ('+String(p.inps).replace('.',',')+'%)','-'+EUR2(b.inps)),
     b.fondo?row('Fondo pensione','-'+EUR2(b.fondo)):'',b.altre?row('Fondo solidarietà e contributo F.Sost.','-'+EUR2(b.altre)):'',
-    row('IRPEF netta','-'+EUR2(b.irM),'reddito annuo stimato '+eur(Math.round(b.R))+(b.ul?', con detrazione cuneo '+eur(Math.round(b.ul)):'')),
+    row('IRPEF netta','-'+EUR2(b.irM),(b.cong?'conguaglio di dicembre su reddito annuo '+eur(Math.round(b.cong.A))+', già trattenuti '+EUR2(b.cong.yl-b.cong.yd):'reddito annuo stimato '+eur(Math.round(b.R)))+(!b.cong&&b.ul?', con detrazione cuneo '+eur(Math.round(b.ul)):'')),
     row('Addizionali regionale e comunale','-'+EUR2(b.addM),(b.rata?'rate dell\'anno precedente, come in busta':String(b.regP).replace('.',',')+'% + '+String(p.addCom).replace('.',',')+'%'))].join('');
   const fuori=(b.rimb?row('Rimborsi spese non imponibili',EUR2(b.rimb),b.ecc>0.005?'oltre i limiti di vitto restano a tuo carico '+EUR2(b.ecc):'pasti entro il limite e spese extra'):'')+
     (b.tk?row('Buoni pasto maturati',b.tk+' ticket',p.ticket?'valore '+EUR2(b.tk*p.ticket)+', non in busta':'imposta il valore nei parametri'):'');
@@ -694,7 +701,7 @@ function viewProfilo(){
       '<div class="kv"><div style="min-width:0">Tredicesima / quattordicesima<div class="sub2">pagate entro il '+esc(cc.tredMese)+' e il '+esc(cc.quatMese)+'</div></div></div></div>'+
       '<h2>Maggiorazioni straordinario (%)</h2><div class="list">'+fieldRow('c_m1','Feriale diurno',dzs(cc.mgFer))+fieldRow('c_m2','Feriale notturno e festivo diurno',dzs(cc.mgNot))+fieldRow('c_m3','Festivo diurno in trasferta',dzs(cc.mgFest))+fieldRow('c_m4','Festivo notturno',dzs(cc.mgNF))+'</div>'+
       '<h2>Indennità</h2><div class="list">'+fieldRow('c_no','Lavoro notturno (€ all\'ora)',dzs(cc.notteOra))+fieldRow('c_fp','Maggiorazione festivi lavorati (%)',dzs(cc.festPerc))+fieldRow('c_do','Domenica (€)',dzs(S.settings.ind.dom))+'</div>'+
-      '<h2>Minimi contrattuali mensili</h2><div class="list" id="minl">'+cc.minimi.map((m,i)=>'<div class="kv"><input data-mi="'+i+'" data-f="d" type="date" value="'+m[0]+'" style="flex:1"><input data-mi="'+i+'" data-f="v" inputmode="decimal" value="'+dzs(m[1])+'" style="width:110px"><button class="btn d" data-del="'+i+'" style="min-height:40px">✕</button></div>').join('')+'</div>'+
+      '<h2>Livello precedente</h2><div class="list">'+fieldRow('c_pf','Valido fino al (escluso)',(cc.pre||{}).fino||'','date')+fieldRow('c_pa','Scatto di anzianità (€)',dzs((cc.pre||{}).apa))+fieldRow('c_ps','Salario professionale (€)',dzs((cc.pre||{}).salProf))+fieldRow('c_pm','Minimi (data:importo; …)',((cc.pre||{}).minimi||[]).map(m=>m[0]+':'+m[1]).join('; '))+'</div>'+'<h2>Minimi contrattuali mensili</h2><div class="list" id="minl">'+cc.minimi.map((m,i)=>'<div class="kv"><input data-mi="'+i+'" data-f="d" type="date" value="'+m[0]+'" style="flex:1"><input data-mi="'+i+'" data-f="v" inputmode="decimal" value="'+dzs(m[1])+'" style="width:110px"><button class="btn d" data-del="'+i+'" style="min-height:40px">✕</button></div>').join('')+'</div>'+
       '<div class="btns"><button class="btn" id="addmin">Aggiungi riga</button><button class="btn p" id="goimp">Carica da PDF</button></div>';
   }
   $('#main').innerHTML=h;bindBack();
@@ -707,7 +714,7 @@ function viewProfilo(){
     bind('#c_os',cset('orSett'));bind('#c_dv',v=>st.pay.div=num(v)||160);bind('#c_fe',v=>st.ferieTot=num(v));
     bind('#c_apa',v=>st.pay.apa=num(v));bind('#c_am',cset('apaMax'));bind('#c_sp',v=>st.pay.salProf=num(v));
     bind('#c_m1',cset('mgFer'));bind('#c_m2',cset('mgNot'));bind('#c_m3',cset('mgFest'));bind('#c_m4',cset('mgNF'));
-    bind('#c_no',cset('notteOra'));bind('#c_fp',cset('festPerc'));bind('#c_do',v=>st.ind.dom=num(v));
+    const pr=()=>{cs();st.ccnl.pre=Object.assign({fino:'',apa:null,salProf:null,minimi:[]},st.ccnl.pre)};bind('#c_pf',v=>{pr();st.ccnl.pre.fino=v});bind('#c_pa',v=>{pr();st.ccnl.pre.apa=v===''?null:num(v)});bind('#c_ps',v=>{pr();st.ccnl.pre.salProf=v===''?null:num(v)});bind('#c_pm',v=>{pr();st.ccnl.pre.minimi=v.split(';').map(x=>x.trim().split(':')).filter(x=>x.length===2&&/^\d{4}-\d{2}-\d{2}$/.test(x[0].trim())).map(x=>[x[0].trim(),num(x[1])])});bind('#c_no',cset('notteOra'));bind('#c_fp',cset('festPerc'));bind('#c_do',v=>st.ind.dom=num(v));
     document.querySelectorAll('#minl input').forEach(e=>e.onchange=()=>{cs();const m=st.ccnl.minimi.map(x=>x.slice()),i=+e.dataset.mi;if(e.dataset.f==='d')m[i][0]=e.value;else m[i][1]=num(e.value);m.sort((x,y)=>x[0]<y[0]?-1:1);st.ccnl.minimi=m;persistSettings();render()});
     document.querySelectorAll('#minl [data-del]').forEach(e=>e.onclick=()=>{cs();const m=st.ccnl.minimi.slice();if(m.length>1){m.splice(+e.dataset.del,1);st.ccnl.minimi=m;persistSettings();render()}});
     $('#addmin').onclick=()=>{cs();const m=st.ccnl.minimi.slice(),l=m[m.length-1];m.push([new Date().getFullYear()+'-01-01',l?l[1]:0]);st.ccnl.minimi=m;persistSettings();render()};
@@ -807,14 +814,14 @@ function viewStorico(){
   const avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:null;
   h+=(avg!=null?'<div class="cards"><div class="card saldo wide"><div class="k">Scostamento medio ('+ds.length+' mesi)</div><div class="v num">'+(avg>=0?'+':'')+EUR2(avg)+'</div><div class="sub">reale meno simulato: positivo = la simulazione è prudente</div></div></div>':'')+'<h2>Mesi</h2><div class="list">'+rows+'</div>';
   const cur_=H[mi]||{},b=calcBusta(YEAR,mi);
-  h+='<h2>Cedolino reale di '+MESI[mi]+'</h2><div class="list">'+fieldRow('h_lo','Totale competenze (€)',dzs(cur_.lordo))+fieldRow('h_in','INPS e contributi (€)',dzs(cur_.inps))+fieldRow('h_ir','Imposta netta IRPEF (€)',dzs(cur_.irpef))+fieldRow('h_ad','Addizionali (€)',dzs(cur_.add))+fieldRow('h_tr','Totale trattenute (€)',dzs(cur_.trat))+fieldRow('h_ne','Netto a pagare (€)',dzs(cur_.netto))+'</div>';
+  h+='<h2>Cedolino reale di '+MESI[mi]+'</h2><div class="list">'+fieldRow('h_lo','Totale competenze (€)',dzs(cur_.lordo))+fieldRow('h_in','INPS e contributi (€)',dzs(cur_.inps))+fieldRow('h_ir','Imposta netta IRPEF (€)',dzs(cur_.irpef))+fieldRow('h_ad','Addizionali (€)',dzs(cur_.add))+fieldRow('h_tr','Totale trattenute (€)',dzs(cur_.trat))+fieldRow('h_ne','Netto a pagare (€)',dzs(cur_.netto))+'</div>'+'<h2>Progressivo fiscale (per il conguaglio di dicembre)</h2><div class="list">'+fieldRow('h_im','Imponibile IRPEF del mese (€)',dzs(cur_.imp))+fieldRow('h_il','Imposta lorda del mese (€)',dzs(cur_.il))+fieldRow('h_dt','Detrazioni del mese (€)',dzs(cur_.dt))+'</div>';
   const cmp=(l,rv,sv)=>rv==null?'':'<div class="kv"><div>'+l+'</div><b class="num">'+EUR2(rv)+' <span class="sub2">sim. '+EUR2(sv)+' ('+(rv-sv>=0?'+':'')+EUR2(rv-sv)+')</span></b></div>';
   const cm=cmp('Lordo',cur_.lordo,b.lordo)+cmp('INPS e contributi',cur_.inps,b.inps+b.fondo)+cmp('IRPEF netta',cur_.irpef,b.irM)+cmp('Addizionali',cur_.add,b.addM)+cmp('Netto',cur_.netto,b.netto);
   if(cm)h+='<h2>Confronto</h2><div class="list">'+cm+'</div><div class="note">Differenze piccole sull\'IRPEF sono normali: il cedolino fa il conguaglio sul progressivo dell\'anno, la simulazione usa un\'aliquota media.</div>';
   $('#main').innerHTML=h;bindBack();
   document.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>{cur=+e.dataset.m;render();scrollTo(0,0)});
   const sv=(id,k)=>{$(id).onchange=e=>{const r=H[mi]=H[mi]||{};const v=e.target.value.trim();if(v==='')delete r[k];else r[k]=num(v);if(!Object.keys(r).length)delete H[mi];persistSettings();render()}};
-  sv('#h_lo','lordo');sv('#h_in','inps');sv('#h_ir','irpef');sv('#h_ad','add');sv('#h_tr','trat');sv('#h_ne','netto');
+  sv('#h_lo','lordo');sv('#h_in','inps');sv('#h_ir','irpef');sv('#h_ad','add');sv('#h_tr','trat');sv('#h_ne','netto');sv('#h_im','imp');sv('#h_il','il');sv('#h_dt','dt');
 }
 
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sub=null;hv=null;render();scrollTo(0,0)});
