@@ -281,7 +281,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const CCNL_DEF={nome:'CCNL Mobilità/Area Attività Ferroviarie 22.5.2025',livello:'B1',qualifica:'',minimi:[['2025-06-01',2167.61],['2025-11-01',2232.73],['2026-06-01',2286.99]],apaMax:7,orSett:38,mgFer:18,mgNot:35,mgFest:35,mgNF:50,notteOra:2.5,festPerc:35,domenica:23.5,tredMese:'15 dicembre',quatMese:'27 luglio'};
 const ANAG_DEF={nome:'',azienda:'',sede:'',regione:'Lazio',comune:'Roma'};
 const CC=()=>Object.assign({},CCNL_DEF,(S.settings&&S.settings.ccnl)||{});
-const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,div:160,spez:0,dal:'',salProf2:null,premio2:null,altre:0,ulM:null,varPrec:true,regTrasf:'vitto',cuneo:true};
+const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,rataAcc:null,div:160,spez:0,dal:'',salProf2:null,premio2:null,altre:0,ulM:null,varPrec:true,regTrasf:'vitto',cuneo:true};
 const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF),pay:Object.assign({},PAY_DEF),ccnl:clone(CCNL_DEF),anag:Object.assign({},ANAG_DEF),hist:{}});
 const YEARS={};
 function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);s.pay=Object.assign({},PAY_DEF,s.pay);s.ccnl=Object.assign(clone(CCNL_DEF),s.ccnl);s.anag=Object.assign({},ANAG_DEF,s.anag);s.hist=s.hist||{};return {months:o.months,settings:s}}
@@ -549,7 +549,7 @@ function calcBusta(y,mi){
   const ir=irpefAnn(R);let ul=0;
   if(p.cuneo&&R>20000)ul=R<=32000?1000:R<=40000?1000*(40000-R)/8000:0;
   if(p.ulM!=null)ul=p.ulM*12;const netta=Math.max(0,ir.lor-ir.d-ul),irM=R>0?netta*taxM/R:0;
-  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0):taxM*(regP+(p.addCom||0))/100;
+  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
   const lordo=fx.tot+extraM+variab+prem+trV;
   const trattenute=inps+fondo+altre+irM+addM;
   return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
@@ -595,7 +595,7 @@ function viewBusta(){
    fld('p_sp','Salario professionale (€)',dz(p.salProf))+fld('p_ad','Assegno ad personam (€)',dz(p.adp))+
    fld('p_pr','Premio mensile (€)',dz(p.premio))+fld('p_tk','Valore del ticket (€)',dz(p.ticket))+
    fld('p_in','Contributi INPS a tuo carico (%)',dz(p.inps))+fld('p_fo','Fondo pensione (% della paga)',dz(p.fondo))+
-   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dl','Nuovi valori validi dal',p.dal,'date')+fld('p_s2','Nuovo salario professionale (€)',dz(p.salProf2))+fld('p_m2','Nuovo salario di produttività mensile (€)',dz(p.premio2))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile addizionale comunale Roma (€, vuoto = stima)',dz(p.rataCom))+
+   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dl','Nuovi valori validi dal',p.dal,'date')+fld('p_s2','Nuovo salario professionale (€)',dz(p.salProf2))+fld('p_m2','Nuovo salario di produttività mensile (€)',dz(p.premio2))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile saldo addizionale comunale (€, vuoto = stima)',dz(p.rataCom))+fld('p_rk','Rata acconto addizionale comunale (€, solo marzo-novembre)',dz(p.rataAcc))+
    '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
    cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
   const bindP=(id,fn)=>{const e=$(id);e.onchange=()=>{fn(e);persistSettings();render()}};
@@ -604,7 +604,7 @@ function viewBusta(){
   bindP('#p_apa',e=>p.nextApa=e.value);bindP('#p_av',e=>p.apa=num(e.value));bindP('#p_sp',e=>p.salProf=num(e.value));
   bindP('#p_ad',e=>p.adp=num(e.value));bindP('#p_pr',e=>p.premio=num(e.value));bindP('#p_tk',e=>p.ticket=num(e.value));
   bindP('#p_in',e=>p.inps=num(e.value));bindP('#p_fo',e=>p.fondo=num(e.value));bindP('#p_ar',e=>p.addReg=nz(e));bindP('#p_ac',e=>p.addCom=num(e.value));
-  bindP('#p_dl',e=>p.dal=e.value);bindP('#p_s2',e=>p.salProf2=nz(e));bindP('#p_m2',e=>p.premio2=nz(e));bindP('#p_dv',e=>p.div=num(e.value)||160);bindP('#p_sz',e=>p.spez=num(e.value));bindP('#p_al',e=>p.altre=num(e.value));bindP('#p_um',e=>p.ulM=nz(e));bindP('#p_rr',e=>p.rataReg=nz(e));bindP('#p_rc',e=>p.rataCom=nz(e));bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
+  bindP('#p_dl',e=>p.dal=e.value);bindP('#p_s2',e=>p.salProf2=nz(e));bindP('#p_m2',e=>p.premio2=nz(e));bindP('#p_dv',e=>p.div=num(e.value)||160);bindP('#p_sz',e=>p.spez=num(e.value));bindP('#p_al',e=>p.altre=num(e.value));bindP('#p_um',e=>p.ulM=nz(e));bindP('#p_rr',e=>p.rataReg=nz(e));bindP('#p_rc',e=>p.rataCom=nz(e));bindP('#p_rk',e=>p.rataAcc=nz(e));bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
 }
 
 /* ---------- scheda giorno ---------- */
