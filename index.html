@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PayTime">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f4f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head><body>
+<title>PayTime</title>
+<style>
+/* Layout: app a schede (Mese / Riepilogo / Commesse), header fisso con mese, tre card saldo in alto, elenco giorni sotto. */
+:root{
+  --bg:#f2f4f7; --surface:#ffffff; --fg:#15191f; --muted:#6a7280; --line:#e3e7ee; --accent:#1f5eff;
+  --pos-bg:#dff5e6; --pos-fg:#0e6b34; --warn-bg:#fdf0c4; --warn-fg:#7a5600;
+  --blue-bg:#dce9ff; --blue-fg:#1244a8; --vio-bg:#ebe0ff; --vio-fg:#5b25b8;
+  --neg:#c62828; --posc:#12803f; --off:#eceff4; --chip:#e8ecf3; --today:#e9f0ff;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1218; --surface:#1a1f28; --fg:#eef1f6; --muted:#98a1b0; --line:#2a313d; --accent:#6c97ff;
+  --pos-bg:#14391f; --pos-fg:#7fe0a0; --warn-bg:#3d3210; --warn-fg:#f3cf6a;
+  --blue-bg:#16315e; --blue-fg:#a9c6ff; --vio-bg:#2f2253; --vio-fg:#cdb5ff;
+  --neg:#ff8a80; --posc:#6fdc9a; --off:#151a22; --chip:#262d39; --today:#1b2a4d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --surface:#1a1f28; --fg:#eef1f6; --muted:#98a1b0; --line:#2a313d; --accent:#6c97ff;
+  --pos-bg:#14391f; --pos-fg:#7fe0a0; --warn-bg:#3d3210; --warn-fg:#f3cf6a;
+  --blue-bg:#16315e; --blue-fg:#a9c6ff; --vio-bg:#2f2253; --vio-fg:#cdb5ff;
+  --neg:#ff8a80; --posc:#6fdc9a; --off:#151a22; --chip:#262d39; --today:#1b2a4d; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.35 var(--font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button,select,input{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0 8px}
+header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;text-align:center;flex:1}
+header h1 small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+.nav{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);font-size:20px;line-height:1;box-shadow:0 1px 0 var(--line)}
+.nav:active{background:var(--chip)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.card{border-radius:16px;padding:12px 14px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card .k{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;opacity:.85}
+.card .v{font-size:30px;font-weight:750;letter-spacing:-.02em;margin-top:2px}
+.card.saldo{background:var(--pos-bg);color:var(--pos-fg)}
+.card.saldo.neg{background:var(--warn-bg);color:var(--warn-fg)}
+.card.rip{background:var(--blue-bg);color:var(--blue-fg)}
+.card.tot{background:var(--vio-bg);color:var(--vio-fg)}
+.card .sub{font-size:12px;margin-top:2px;opacity:.9}
+.note{margin:10px 2px 0;font-size:13px;color:var(--muted)}
+.note b{color:var(--fg);font-weight:600}
+.alert{margin-top:10px;background:var(--warn-bg);color:var(--warn-fg);border-radius:12px;padding:9px 12px;font-size:13px}
+.days{margin-top:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.day{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:9px 14px 9px 10px;min-height:54px}
+.day:last-child{border-bottom:0}
+.day:active{background:var(--chip)}
+.day.off{background:var(--off);color:var(--muted)}
+.day.today{background:var(--today)}
+.dn{text-align:center;line-height:1.05}
+.dn b{display:block;font-size:19px;font-weight:700}
+.dn span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mid{min-width:0}
+.times{font-size:15px;font-weight:550}
+.sub2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--fg)}
+.chip.c-FERIE{background:var(--blue-bg);color:var(--blue-fg)}
+.chip.c-SMART{background:var(--vio-bg);color:var(--vio-fg)}
+.chip.c-NOTTE{background:#2b2f66;color:#dfe3ff}
+.chip.c-TRASFERTA{background:var(--warn-bg);color:var(--warn-fg)}
+.chip.c-MALATTIA{background:#fde0e0;color:#8a1c1c}
+.right{text-align:right}
+.right .h{font-size:14px;color:var(--muted)}
+.right .s{font-size:16px;font-weight:700}
+.pos{color:var(--posc)} .negc{color:var(--neg)} .zero{color:var(--muted)}
+.empty{color:var(--muted);font-size:14px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav.tabs button{flex:1;min-width:0;border:0;background:none;padding:8px 4px;font-size:12px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected="true"]{color:var(--accent)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px;font-weight:700}
+.list{background:var(--surface);border-radius:16px;overflow:hidden}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left;background:var(--surface);border-left:0;border-right:0;border-top:0}
+.mrow:last-child{border-bottom:0}
+.mrow:active{background:var(--chip)}
+.mrow .t{font-weight:650}
+.mrow .big{font-size:18px;font-weight:700;text-align:right}
+.mrow .st{grid-column:1/-1;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.mrow.cur{background:var(--today)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv input{width:84px;text-align:right;background:var(--chip);border:0;border-radius:8px;padding:5px 8px}
+.tw{overflow-x:auto;background:var(--surface);border-radius:16px}
+table{border-collapse:collapse;font-size:13px;min-width:100%}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.cm{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.cm:last-child{border-bottom:0}
+.cm .cd{font-size:12px;color:var(--muted)}
+.cm .tt{font-weight:700;text-align:right}
+.sheet-bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h3{margin:0 0 2px;font-size:19px}
+.prev{display:flex;gap:16px;margin:8px 0 12px;padding:10px 12px;background:var(--bg);border-radius:12px;font-size:14px}
+.prev b{font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.f{min-width:0}
+.f select,.f input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;-webkit-appearance:none;appearance:none}
+.f input[type=time]{min-width:0}
+details{margin-top:12px}
+summary{font-weight:600;font-size:14px;padding:6px 0;color:var(--accent)}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700;background:var(--chip)}
+.btn.p{background:var(--accent);color:#fff}
+.btn.d{flex:0 0 auto;padding:0 16px;color:var(--neg)}
+.ck{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--fg);padding:11px 0;border-bottom:1px solid var(--line);margin:0}
+.ck input{width:22px;height:22px;accent-color:var(--accent);margin:0}
+.ck span{flex:1}.ck em{font-style:normal;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:60}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.6}}}
+</style>
+
+<header>
+  <button class="nav" id="prev" aria-label="Mese precedente">‹</button>
+  <h1 id="title"></h1>
+  <button class="nav" id="next" aria-label="Mese successivo">›</button>
+</header>
+<main id="main"></main>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="mese" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>Mese</button>
+  <button role="tab" data-tab="anno" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Riepilogo</button>
+  <button role="tab" data-tab="trasferte" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="12" rx="3"/><path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3.5 13h17"/></svg>Trasferte</button>
+  <button role="tab" data-tab="busta" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>Busta</button>
+  <button role="tab" data-tab="altro" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>Altro</button>
+</nav>
+<div id="layer"></div>
+
+<script>
+const CREDIT=['FERIE','MALATTIA','FESTIVO','SMONTANTE NOTTE','RECUPERO NOTTE','CONGEDO'];
+const DAY=456,HALF=228;
+// r = [giorno,B,C,D,E,F,G,H,K,M,N]  (minuti)
+function dayCalc(r){
+  const [d,B,C,D,E,F,G,H,K,M,N]=r;
+  const empty=B==null&&C==null&&!H;
+  if(empty) return {empty:true,I:null,J:0,ticket:0,L:null};
+  let I,W=null;const x0=r[11]||{};
+  if(H==='MEZZA FERIE'||H==='MEZZA SMART'){
+    const wg=(B!=null&&C!=null)?C-B-((E!=null&&D!=null)?E-D:0):0;
+    const sm=H==='MEZZA SMART'?HALF:0,tot=wg+sm;
+    const lunch=(G!=null&&F!=null)?G-F:((wg>0&&tot>360)?30:0);
+    W=wg-lunch+sm;
+    I=W+(H==='MEZZA FERIE'?HALF:0)+((H==='MEZZA SMART'&&x0.am==='ferie')?HALF:0);
+  }
+  else if(CREDIT.includes(H)) I=DAY;
+  else if(H==='SMART WORKING') I=DAY;
+  else if(B==null||C==null) return {empty:true,I:null,J:0,ticket:0,L:null};
+  else if(E!=null) I=C-(E-D)-B-30;
+  else if(G!=null) I=C-(G-F)-B;
+  else if(H==='NOTTE') I=C<B?1440-B+C:C-B;
+  else I=C-B-30;
+  if(isNaN(I)) return {empty:true,I:null,J:0,ticket:0,L:null};
+  const J=I-DAY;
+  let ticket=(['FESTIVO','FERIE','MALATTIA','CONGEDO','RECUPERO NOTTE'].includes(H))?0:((W!=null?W:I)>360?1:0);
+  const x=r[11];if(x&&x.tk!=null)ticket=x.tk;
+  const L=M?I-(N||0):I;
+  return {empty:false,I,J,ticket,L};
+}
+function monthCalc(rows,amt){
+  let ind=0,pasti=0,extra=0,sum=0,tras=0,nott=0,ferie=0,sw=0,notti=0,rec=0,ticket=0,cong=0;
+  const com={};
+  for(const r of rows){
+    const c=dayCalc(r),H=r[7],x=r[11];
+    if(x){let q=0;(x.ind||[]).forEach(k=>{q+=(amt&&amt[k])||0});ind+=q*(x.es?1.3:1);pasti+=(x.pr||0)+(x.ce||0);extra+=(x.se||0)}
+    if(c.empty) continue;
+    sum+=c.J; if(H==='TRASFERTA') tras+=c.J; if(H==='NOTTE') nott+=c.J;
+    if(H==='FERIE'||H==='MEZZA FERIE'||(H==='MEZZA SMART'&&x&&x.am==='ferie'))ferie++; if(H==='SMART WORKING'||H==='MEZZA SMART')sw++;
+    if(H==='NOTTE')notti++; if(H==='RECUPERO NOTTE')rec++; if(H==='CONGEDO')cong++;
+    ticket+=c.ticket;
+    if(r[8]) com[r[8]]=(com[r[8]]||0)+c.L;
+    if(r[9]) com[r[9]]=(com[r[9]]||0)+(r[10]||0);
+  }
+  return {ind,pasti,extra,saldo:sum-tras-nott,tras,nott,straord:tras+nott,ferie,sw,notti,rec,ticket,cong,com};
+}
+// catena riporti: riporto0 = riporto iniziale
+function chain(months,r0,amt){
+  const out=[];let R=r0||0;
+  for(const rows of months){
+    const m=monthCalc(rows,amt),S=m.saldo;
+    const used=S<0?Math.min(R,-S):0;
+    out.push({...m,riporto:R,usato:used,totale:S+R});
+    R=Math.max(0,S+used);
+  }
+  return out;
+}
+
+
+const SEED={"months":[[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,"FESTIVO",null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,"FESTIVO",null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,"FESTIVO",null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,"FESTIVO",null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,"FESTIVO",null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,"FESTIVO",null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,"FESTIVO",null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,"FESTIVO",null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,"FESTIVO",null,null,null],[31,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,"FESTIVO",null,null,null],[4,null,null,null,null,null,null,"FESTIVO",null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,null,null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,"FESTIVO",null,null,null],[11,null,null,null,null,null,null,"FESTIVO",null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,"FESTIVO",null,null,null],[18,null,null,null,null,null,null,"FESTIVO",null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,"FESTIVO",null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,"FESTIVO",null,null,null]],[[1,null,null,null,null,null,null,"FESTIVO",null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,null,null,null,null],[6,null,null,null,null,null,null,null,null,null,null],[7,null,null,null,null,null,null,"FESTIVO",null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,null,null,null,null],[13,null,null,null,null,null,null,null,null,null,null],[14,null,null,null,null,null,null,"FESTIVO",null,null,null],[15,null,null,null,null,null,null,"FESTIVO",null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,null,null,null,null],[20,null,null,null,null,null,null,null,null,null,null],[21,null,null,null,null,null,null,"FESTIVO",null,null,null],[22,null,null,null,null,null,null,"FESTIVO",null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,null,null,null,null],[26,null,null,null,null,null,null,null,null,null,null],[27,null,null,null,null,null,null,null,null,null,null],[28,null,null,null,null,null,null,"FESTIVO",null,null,null],[29,null,null,null,null,null,null,"FESTIVO",null,null,null],[30,null,null,null,null,null,null,null,null,null,null]],[[1,null,null,null,null,null,null,null,null,null,null],[2,null,null,null,null,null,null,null,null,null,null],[3,null,null,null,null,null,null,null,null,null,null],[4,null,null,null,null,null,null,null,null,null,null],[5,null,null,null,null,null,null,"FESTIVO",null,null,null],[6,null,null,null,null,null,null,"FESTIVO",null,null,null],[7,null,null,null,null,null,null,null,null,null,null],[8,null,null,null,null,null,null,"FESTIVO",null,null,null],[9,null,null,null,null,null,null,null,null,null,null],[10,null,null,null,null,null,null,null,null,null,null],[11,null,null,null,null,null,null,null,null,null,null],[12,null,null,null,null,null,null,"FESTIVO",null,null,null],[13,null,null,null,null,null,null,"FESTIVO",null,null,null],[14,null,null,null,null,null,null,null,null,null,null],[15,null,null,null,null,null,null,null,null,null,null],[16,null,null,null,null,null,null,null,null,null,null],[17,null,null,null,null,null,null,null,null,null,null],[18,null,null,null,null,null,null,null,null,null,null],[19,null,null,null,null,null,null,"FESTIVO",null,null,null],[20,null,null,null,null,null,null,"FESTIVO",null,null,null],[21,null,null,null,null,null,null,null,null,null,null],[22,null,null,null,null,null,null,null,null,null,null],[23,null,null,null,null,null,null,null,null,null,null],[24,null,null,null,null,null,null,null,null,null,null],[25,null,null,null,null,null,null,"FESTIVO",null,null,null],[26,null,null,null,null,null,null,"FESTIVO",null,null,null],[27,null,null,null,null,null,null,"FESTIVO",null,null,null],[28,null,null,null,null,null,null,null,null,null,null],[29,null,null,null,null,null,null,null,null,null,null],[30,null,null,null,null,null,null,null,null,null,null],[31,null,null,null,null,null,null,null,null,null,null]]],"commesse":[]};
+const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const GIUST=['FERIE','MEZZA FERIE','MALATTIA','CONGEDO','NOTTE','RECUPERO NOTTE','SMONTANTE NOTTE','SMART WORKING','MEZZA SMART','TRASFERTA','FESTIVO','EVENTI'];
+let YEAR=2026;const LS='paytime.v0',KY=y=>'paytime.v1.'+y;
+const IND=[['disp','Disponibilità'],['cant','Cantiere'],['dom','Domenica'],['notte','Premio notte'],['pom','Pomeriggio']];
+const IND_DEF={disp:33,cant:13,dom:23.5,notte:40,pom:30,premio:0};
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n};
+const eur=n=>n.toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:2})+' €';
+function dayInd(r){const x=r[11];if(!x)return 0;let v=(x.ind||[]).reduce((a,k)=>a+(S.settings.ind[k]||0),0);return Math.round(v*(x.es?1.3:1)*100)/100}
+function dayPasti(r){const x=r[11];return x?(x.pr||0)+(x.ce||0):0}
+function dayCosti(r){const x=r[11];return dayPasti(r)+(x?(x.se||0):0)}
+function projU(r){const [d,B,C,D,E,F,G,H]=r;
+  if(B==null||C!=null)return null;
+  if(CREDIT.includes(H)||H==='MEZZA FERIE'||H==='MEZZA SMART')return null;
+  let m=B+DAY;if(E!=null&&D!=null)m+=E-D;
+  if(H!=='NOTTE')m+=(G!=null&&F!=null)?G-F:30;
+  return m%1440}
+function dayEuro(r){return dayInd(r)+dayCosti(r)}
+function allCommesse(){const out=SEED.commesse.map(c=>[c[0],c[1]]);Object.keys(YEARS).forEach(y=>(YEARS[y].settings.nc||[]).forEach(o=>{if(!out.some(q=>q[0].toLowerCase()===o.n.toLowerCase()))out.push([o.n,o.c||''])}));return out}
+const dmy=(m,d)=>d+' '+MESI[m].slice(0,3).toLowerCase();
+const isoFmt=v=>{const q=v.slice(0,10).split('-');return (+q[2])+' '+MESI[+q[1]-1].slice(0,3).toLowerCase()};
+function allocTrasf(T,est){
+  const f=est?1.3:1,G=35*f,P=16*f,r2=v=>Math.round(v*100)/100;
+  if(!(T>=4))return [];
+  if(T<=12)return [r2(P)];
+  if(T<=24)return [r2(G)];
+  const n=Math.floor(T/24),r=T-24*n,a=[];for(let i=0;i<n;i++)a.push(r2(G));
+  if(r>12)a.push(r2(G));else{let h=Math.floor(r);if(r-h>0.5)h+=1;if(h>0)a.push(r2(G*h/24))}
+  return a;
+}
+function trips(){
+  const recs=[];
+  S.months.forEach((rows,mi)=>rows.forEach(r=>{const x=r[11]||{},H=r[7];
+    recs.push({mi,r,x,H,dt:new Date(YEAR,mi,r[0]),q:!!(H==='TRASFERTA'||H==='NOTTE'||x.l||x.es)})}));
+  const out=[],used=new Set(),anc={};
+  const lk=v=>(v||'').trim().toLowerCase();
+  recs.forEach((o,i)=>{const x=o.x;
+    if(x.ti&&x.tf&&x.ti.length>10&&x.tf.length>10&&new Date(x.tf)>new Date(x.ti)){
+      const key=lk(x.l)+'|'+x.ti+'|'+x.tf;(anc[key]=anc[key]||{l:x.l||'',ti:x.ti,tf:x.tf,idx:[]}).idx.push(i)}});
+  Object.values(anc).forEach(a=>{
+    const d0=new Date(a.ti.slice(0,10)+'T00:00'),d1=new Date(a.tf.slice(0,10)+'T00:00'),k0=lk(a.l);
+    const nd=Math.round((d1-d0)/864e5)+1;
+    const tr={key:k0,l:a.l||'Luogo non indicato',ti:a.ti,tf:a.tf,first:d0,last:d1,mi:d0.getFullYear()===YEAR?d0.getMonth():0,r0:d0.getDate(),giorni:nd,costi:0,ind:0,estero:false,straord:0,alloc:[],range:[],premio:0,trasf:0,ore:null};
+    recs.forEach((o,i)=>{
+      const inG=a.idx.includes(i);
+      if(used.has(i)||(!inG&&!o.q)||o.dt<d0||o.dt>d1)return;
+      if(!inG&&lk(o.x.l)&&lk(o.x.l)!==k0)return;
+      used.add(i);const dc=dayCalc(o.r);
+      tr.costi+=dayCosti(o.r);tr.ind+=dayInd(o.r);if(o.x.es)tr.estero=true;
+      if(!dc.empty&&(o.H==='TRASFERTA'||o.H==='NOTTE'))tr.straord+=dc.J;
+    });
+    tr.ore=(new Date(a.tf)-new Date(a.ti))/36e5;
+    const al=allocTrasf(tr.ore,tr.estero);
+    for(let k=0;k<nd;k++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+k);tr.range.push({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()})}
+    al.forEach((v,k)=>{const q=tr.range[Math.min(k,nd-1)];tr.alloc.push({...q,v,es:tr.estero});tr.trasf+=v});
+    const pm=S.settings.ind.premio||0;
+    if(nd>6&&pm>0){tr.premio=pm;const q=tr.range[nd-1];tr.alloc.push({...q,v:pm,p:true})}
+    tr.trasf=Math.round(tr.trasf*100)/100;tr.ind+=tr.trasf+tr.premio;
+    out.push(tr);
+  });
+  recs.forEach((o,i)=>{
+    if(used.has(i)||!o.q)return;
+    const x=o.x,key=lk(x.l);let tr=null;
+    for(let k=out.length-1;k>=0;k--){const q=out[k];if(q.alloc.length||q.ore!=null||q.key!==key||(o.dt-q.last)/864e5>4)continue;tr=q;break}
+    if(!tr){tr={key,l:x.l||'Luogo non indicato',ti:'',tf:'',first:o.dt,last:o.dt,mi:o.mi,r0:o.r[0],giorni:0,costi:0,ind:0,estero:false,straord:0,alloc:[],range:[{y:YEAR,m:o.mi,d:o.r[0]}],premio:0,trasf:0,ore:null};out.push(tr)}
+    const dc=dayCalc(o.r);
+    tr.last=o.dt;tr.giorni++;tr.costi+=dayCosti(o.r);tr.ind+=dayInd(o.r);if(x.es)tr.estero=true;
+    if(tr.range.length<tr.giorni)tr.range.push({y:YEAR,m:o.mi,d:o.r[0]});
+    if(!dc.empty&&(o.H==='TRASFERTA'||o.H==='NOTTE'))tr.straord+=dc.J;
+  });
+  out.sort((a,b)=>a.first-b.first);
+  return out;
+}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const CCNL_DEF={nome:'CCNL Mobilità/Area Attività Ferroviarie 22.5.2025',livello:'B1',qualifica:'',minimi:[['2025-06-01',2167.61],['2025-11-01',2232.73],['2026-06-01',2286.99]],apaMax:7,orSett:38,mgFer:18,mgNot:35,mgFest:35,mgNF:50,notteOra:2.5,festPerc:35,domenica:23.5,tredMese:'15 dicembre',quatMese:'27 luglio'};
+const ANAG_DEF={nome:'',azienda:'',sede:'',regione:'Lazio',comune:'Roma'};
+const CC=()=>Object.assign({},CCNL_DEF,(S.settings&&S.settings.ccnl)||{});
+const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,div:160,spez:0,dal:'',salProf2:null,premio2:null,altre:0,ulM:null,varPrec:true,regTrasf:'vitto',cuneo:true};
+const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF),pay:Object.assign({},PAY_DEF),ccnl:clone(CCNL_DEF),anag:Object.assign({},ANAG_DEF),hist:{}});
+const YEARS={};
+function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);s.pay=Object.assign({},PAY_DEF,s.pay);s.ccnl=Object.assign(clone(CCNL_DEF),s.ccnl);s.anag=Object.assign({},ANAG_DEF,s.anag);s.hist=s.hist||{};return {months:o.months,settings:s}}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return [Math.floor(n/31),n%31+1]}
+function holList(y){const e=easter(y),em=new Date(y,e[0]-1,e[1]+1);return [[1,1],[1,6],[4,25],[5,1],[6,2],[8,15],[11,1],[12,8],[12,25],[12,26],[em.getMonth()+1,em.getDate()]]}
+function genYear(y){
+  const H=holList(y);
+  const out=[];
+  for(let m=1;m<=12;m++){const n=new Date(y,m,0).getDate(),rows=[];
+    for(let d=1;d<=n;d++){const wk=new Date(y,m-1,d).getDay(),f=wk===0||wk===6||H.some(q=>q[0]===m&&q[1]===d);
+      rows.push([d,null,null,null,null,null,null,f?'FESTIVO':null,null,null,null])}
+    out.push(rows)}
+  return out;
+}
+function saveYear(y){try{localStorage.setItem(KY(y),JSON.stringify(YEARS[y]))}catch(e){}}
+function peekYear(y){
+  if(YEARS[y])return YEARS[y];
+  try{const l=JSON.parse(localStorage.getItem(KY(y))||'null');if(l&&l.months&&l.months.length===12){return YEARS[y]=normState(l)}}catch(e){}
+  if(y===2026){
+    try{const l=JSON.parse(localStorage.getItem(LS)||'null');if(l&&l.months&&l.months.length===12){YEARS[y]=normState(l);saveYear(y);return YEARS[y]}}catch(e){}
+    YEARS[y]=normState({months:clone(SEED.months)});return YEARS[y];
+  }
+  return null;
+}
+function newYearState(y){
+  const p=peekYear(y-1),st=DEFSET();
+  if(p){st.ferieTot=p.settings.ferieTot;st.ind=Object.assign({},p.settings.ind);st.nc=(p.settings.nc||[]).slice();st.pay=Object.assign({},p.settings.pay)}
+  return {months:genYear(y),settings:st};
+}
+function setYear(y){if(y<2024||y>2040)return;YEAR=y;if(!peekYear(y)){YEARS[y]=newYearState(y);saveYear(y)}S=YEARS[y]}
+try{for(let k=0;k<localStorage.length;k++){const m=/^paytime\.v1\.(\d{4})$/.exec(localStorage.key(k)||'');if(m)peekYear(+m[1])}}catch(e){}
+peekYear(2026);
+let S;
+const now=new Date();
+YEAR=Math.max(2026,now.getFullYear());setYear(YEAR);
+let cur=now.getFullYear()===YEAR?now.getMonth():0, tab='mese', sub=null, hv=null, TD={}, TL={};
+function r0For(y){const st=YEARS[y].settings,p=peekYear(y-1);
+  if(p&&st.rManual!==true){const l=chain(p.months,r0For(y-1),p.settings.ind)[11];return Math.max(0,l.saldo+l.usato)}
+  return st.riporto0}
+function fPrecFor(y){const st=YEARS[y].settings,p=peekYear(y-1);
+  if(p&&st.fpManual!==true){const used=chain(p.months,0,p.settings.ind).reduce((a,c)=>a+c.ferie,0);return Math.max(0,p.settings.ferieTot+fPrecFor(y-1)-used)}
+  return st.feriePrec}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=m=>{const a=Math.abs(Math.round(m));return Math.floor(a/60)+':'+String(a%60).padStart(2,'0')};
+const sg=m=>(m<0?'-':m>0?'+':'')+hm(m);
+const cls=m=>m>0?'pos':m<0?'negc':'zero';
+const tm=m=>m==null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const pt=v=>{if(!v)return null;const [h,m]=v.split(':').map(Number);return h*60+m};
+const chipCls=h=>(h==='FERIE'||h==='MEZZA FERIE')?'c-FERIE':(h==='SMART WORKING'||h==='MEZZA SMART')?'c-SMART':(h&&h.includes('NOTTE'))?'c-NOTTE':h==='TRASFERTA'?'c-TRASFERTA':h==='MALATTIA'?'c-MALATTIA':'';
+const label=h=>h?h.charAt(0)+h.slice(1).toLowerCase():'';
+
+/* ---------- salvataggio: locale + database condiviso se disponibile ---------- */
+let db=null,tt;
+function saveLocal(){saveYear(YEAR)}
+const dbp=y=>y===2026?'':'y'+y;
+async function saveCloud(id,obj){
+  if(!db)return;
+  try{await db.doc('mesi/'+id).set({json:JSON.stringify(obj),t:Date.now()})}catch(e){toast('Salvato solo su questo dispositivo')}
+}
+function persistMonth(mi){saveLocal();saveCloud(dbp(YEAR)+'m'+String(mi+1).padStart(2,'0'),S.months[mi])}
+function persistSettings(){saveLocal();saveCloud(dbp(YEAR)+'impostazioni',S.settings)}
+(async()=>{
+  try{
+    const c=window.claude&&await window.claude.use('db'); if(!c)return; db=c;
+    db.collection('mesi').onSnapshot(snap=>{
+      let ch=false;
+      snap.docs.forEach(d=>{const v=d.data();if(!v||!v.json)return;
+        const mm=/^(?:y(\d{4}))?m(\d\d)$/.exec(d.id),ms=/^(?:y(\d{4}))?impostazioni$/.exec(d.id);
+        try{const o=JSON.parse(v.json);
+          if(ms){const y=ms[1]?+ms[1]:2026;const st=peekYear(y)||(YEARS[y]=newYearState(y));st.settings=Object.assign(st.settings,o);saveYear(y);ch=true}
+          else if(mm){const y=mm[1]?+mm[1]:2026;const st=peekYear(y)||(YEARS[y]=newYearState(y));st.months[+mm[2]-1]=o;saveYear(y);ch=true}}catch(e){}});
+      S=YEARS[YEAR];
+      if(ch&&!$('#layer').firstChild)render()
+    },()=>{});
+  }catch(e){}
+})();
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);clearTimeout(tt);tt=setTimeout(()=>e.remove(),2200)}
+
+/* ---------- viste ---------- */
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  const ch=chain(S.months,r0For(YEAR),S.settings.ind);
+  TD={};TL={};
+  trips().forEach(o=>{o.alloc.forEach(a=>{if(a.y===YEAR){ch[a.m].ind+=a.v;const k=a.m+'-'+a.d;TD[k]=(TD[k]||0)+a.v}});o.range.forEach(a=>{if(a.y===YEAR)TL[a.m+'-'+a.d]=o.l})});
+  if(tab==='mese')viewMese(ch);else if(tab==='anno')viewAnno(ch);else if(tab==='trasferte')viewTrasferte();else if(tab==='busta')viewBusta();else viewAltro();
+}
+function viewMese(ch){
+  $('#title').innerHTML=MESI[cur]+' '+YEAR+'<small>'+S.months[cur].length+' giorni</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const c=ch[cur],rows=S.months[cur];
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let vuoti=0;
+  const days=rows.map((r,i)=>{
+    const d=new Date(YEAR,cur,r[0]),dc=dayCalc(r),H=r[7],wk=d.getDay()===0||d.getDay()===6;
+    const isT=+d===+today;
+    if(dc.empty&&d<today&&!wk)vuoti++;
+    const off=H==='FESTIVO'||(wk&&!H);
+    let mid='';
+    if(H)mid+='<span class="chip '+chipCls(H)+'">'+esc(label(H))+'</span> ';
+    if(r[1]!=null||r[2]!=null){const pj=projU(r);mid+='<span class="times num">'+(tm(r[1])||'--')+' – '+(pj!=null?'<span style="color:var(--accent)">'+tm(pj)+' prev.</span>':(tm(r[2])||'--'))+'</span>'}
+    else if(!H)mid+='<span class="empty">'+(d<today&&!wk?'Da compilare':'Tocca per inserire')+'</span>';
+    const x=r[11]||{},de=dayEuro(r)+(TD[cur+'-'+r[0]]||0);
+    const sub=[esc(x.l||TL[cur+'-'+r[0]]||''),r[8]?esc(r[8])+(r[9]?' + '+esc(r[9]):''):'',de?eur(de):''].filter(Boolean).join(' · ');
+    const rt=dc.empty?'':'<div class="h num">'+hm(dc.I)+'</div><div class="s num '+((H==='TRASFERTA'||H==='NOTTE')?'zero':cls(dc.J))+'">'+((H==='TRASFERTA'||H==='NOTTE')&&dc.J?'<span style="font-size:11px">straord. </span>':'')+sg(dc.J)+'</div>';
+    return '<button class="day'+(off?' off':'')+(isT?' today':'')+'" data-i="'+i+'"><div class="dn"><b class="num">'+r[0]+'</b><span>'+GG[d.getDay()]+'</span></div><div class="mid"><div>'+mid+'</div>'+(sub?'<div class="sub2">'+sub+'</div>':'')+'</div><div class="right">'+rt+'</div></button>';
+  }).join('');
+  let note='';
+  if(c.usato>0)note='<div class="note">Riporto usato: <b class="num">'+hm(c.usato)+'</b> su <b class="num">'+sg(c.saldo)+'</b></div>';
+  else if(c.saldo>=0&&c.riporto>0)note='<div class="note">Il riporto di <b class="num">'+hm(c.riporto)+'</b> non serve e scade a fine mese.</div>';
+  const stats=[];
+  if(c.ferie)stats.push(c.ferie+' ferie');if(c.sw)stats.push(c.sw+' smart');if(c.notti)stats.push(c.notti+' notti');if(c.rec)stats.push(c.rec+' rec. notte');if(c.cong)stats.push(c.cong+' congedo');
+  if(c.straord)stats.push('straordinario '+sg(c.straord)+' (trasferta + notte, fuori saldo)');
+  if(c.ind)stats.push('indennità '+eur(c.ind));if(c.pasti)stats.push('pasti '+eur(c.pasti));if(c.extra)stats.push('spese extra '+eur(c.extra));
+  stats.push(c.ticket+' ticket');
+  $('#main').innerHTML='<div class="cards">'+
+   '<div class="card saldo'+(c.saldo<0?' neg':'')+'"><div class="k">Saldo</div><div class="v num">'+sg(c.saldo)+'</div><div class="sub">solo '+MESI[cur].toLowerCase()+'</div></div>'+
+   '<div class="card rip"><div class="k">Riporto mese prec.</div><div class="v num">'+hm(c.riporto)+'</div><div class="sub">'+(cur?'da '+MESI[cur-1].toLowerCase():(peekYear(YEAR-1)?'da dicembre '+(YEAR-1):'iniziale'))+'</div></div>'+
+   '<div class="card tot wide"><div class="k">Saldo totale</div><div class="v num">'+sg(c.totale)+'</div></div></div>'+note+
+   '<div class="note">'+stats.join(' · ')+'</div>'+
+   (vuoti?'<div class="alert">'+vuoti+(vuoti>1?' giorni lavorativi passati':' giorno lavorativo passato')+' senza dati. Non entrano nel saldo finché non li compili.</div>':'')+
+   '<div class="days">'+days+'</div>';
+  document.querySelectorAll('.day').forEach(b=>b.onclick=()=>openSheet(+b.dataset.i));
+}
+function viewAnno(ch){
+  $('#title').innerHTML='Riepilogo '+YEAR+'<small>saldo, riporto e totale per mese</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const tot={ferie:0,sw:0,notti:0,rec:0,ticket:0,cong:0,straord:0,ind:0,pasti:0,extra:0};
+  ch.forEach(c=>{for(const k in tot)tot[k]+=c[k]});
+  const st=S.settings,fp=fPrecFor(YEAR),res=st.ferieTot+fp-tot.ferie;
+  const mr=ch.map((c,i)=>{
+    const s=[];if(c.ferie)s.push(c.ferie+' ferie');if(c.sw)s.push(c.sw+' smart');if(c.notti)s.push(c.notti+' notti');if(c.rec)s.push(c.rec+' rec.');if(c.straord)s.push('straord. '+sg(c.straord));if(c.ind)s.push('indennità '+eur(c.ind));if(c.pasti)s.push('pasti '+eur(c.pasti));if(c.extra)s.push('extra '+eur(c.extra));s.push(c.ticket+' ticket');
+    return '<button class="mrow'+(i===cur?' cur':'')+'" data-m="'+i+'"><div class="t">'+MESI[i]+'</div><div class="big num '+cls(c.saldo)+'">'+sg(c.saldo)+'</div><div class="st"><span>riporto <b class="num">'+hm(c.riporto)+'</b></span><span>totale <b class="num">'+sg(c.totale)+'</b></span><span>'+s.join(' · ')+'</span></div></button>';
+  }).join('');
+  $('#main').innerHTML='<div class="cards"><div class="card rip"><div class="k">Ferie residue</div><div class="v num">'+res+'</div><div class="sub">'+tot.ferie+' usate su '+(st.ferieTot+fp)+'</div></div>'+
+    '<div class="card tot"><div class="k">Ticket</div><div class="v num">'+tot.ticket+'</div><div class="sub">'+tot.notti+' notti · '+tot.rec+' rec. notte</div></div>'+
+    '<div class="card saldo wide"><div class="k">Straordinario trasferta + notte</div><div class="v num">'+sg(tot.straord)+'</div><div class="sub">fuori dal saldo mensile</div></div>'+
+    '<div class="card rip"><div class="k">Indennità</div><div class="v num">'+eur(tot.ind)+'</div><div class="sub">anno '+YEAR+'</div></div><div class="card tot"><div class="k">Pasti trasferta</div><div class="v num">'+eur(tot.pasti)+'</div><div class="sub">pranzo + cena'+(tot.extra?' · extra '+eur(tot.extra):'')+'</div></div></div>'+
+    '<h2>Mesi</h2><div class="list">'+mr+'</div>'+
+    '<h2>Impostazioni</h2><div class="list">'+
+    '<div class="kv"><label for="s1" style="margin:0;font-size:15px;color:var(--fg)">Ferie annuali</label><input id="s1" type="number" inputmode="numeric" value="'+st.ferieTot+'"></div>'+
+    '<div class="kv"><label for="s2" style="margin:0;font-size:15px;color:var(--fg)">Ferie anno precedente</label><input id="s2" type="number" inputmode="numeric" value="'+fp+'"></div>'+
+    '<div class="kv"><label for="s3" style="margin:0;font-size:15px;color:var(--fg)">Riporto iniziale da dicembre '+(YEAR-1)+'</label><input id="s3" type="time" value="'+tm(r0For(YEAR))+'"></div>'+
+    IND.concat([['premio','Premio trasferta oltre 6 giorni']]).map(([k,n])=>'<div class="kv"><label for="a_'+k+'" style="margin:0;font-size:15px;color:var(--fg)">'+n+(k==='estero'?'':' (€)')+'</label><input id="a_'+k+'" type="text" inputmode="decimal" value="'+String(st.ind[k]).replace('.',',')+'"></div>').join('')+'</div>'+'<h2>Dati</h2><div class="list"><div class="kv" style="gap:10px"><button class="btn" id="bk1">Esporta backup</button><button class="btn" id="bk2">Importa backup</button></div></div><div class="note">Il backup è un file con tutti i tuoi dati. Conservalo in un posto sicuro.</div><input type="file" id="bkf" accept="application/json,.json" hidden>';
+  $('#bk1').onclick=async()=>{const blob=new Blob([JSON.stringify({years:YEARS,commesse:allCommesse()})],{type:'application/json'});const f=new File([blob],'orario-2026-backup.json',{type:'application/json'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const u=URL.createObjectURL(blob),q=document.createElement('a');q.href=u;q.download='orario-2026-backup.json';document.body.appendChild(q);q.click();q.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+  $('#bk2').onclick=()=>$('#bkf').click();
+  $('#bkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());
+    const cm=o.commesse||[],ys=o.years?o.years:(o.months?{2026:{months:o.months,settings:o.settings}}:null);
+    if(!ys)throw 0;
+    for(const y of Object.keys(ys)){if(!ys[y].months||ys[y].months.length!==12)throw 0}
+    for(const y of Object.keys(ys)){const n=+y;YEARS[n]=normState(ys[y]);if(cm.length&&n===YEAR)YEARS[n].settings.nc=cm.filter(c=>!SEED.commesse.some(q=>q[0]===c[0])).map(c=>({n:c[0],c:c[1]||''}));saveYear(n);
+      for(let i=0;i<12;i++)saveCloud(dbp(n)+'m'+String(i+1).padStart(2,'0'),YEARS[n].months[i]);saveCloud(dbp(n)+'impostazioni',YEARS[n].settings)}
+    if(!YEARS[YEAR]){YEARS[YEAR]=newYearState(YEAR)}S=YEARS[YEAR];
+    render();toast('Backup importato')}catch(err){toast('File non valido')}};
+  document.querySelectorAll('.mrow').forEach(b=>b.onclick=()=>{cur=+b.dataset.m;tab='mese';render();scrollTo(0,0)});
+  const bind=(id,f)=>{$(id).onchange=e=>{f(e.target.value);persistSettings();render()}};
+  bind('#s1',v=>S.settings.ferieTot=+v||0);bind('#s2',v=>{S.settings.feriePrec=+v||0;S.settings.fpManual=true});bind('#s3',v=>{S.settings.riporto0=pt(v)||0;S.settings.rManual=true});
+  IND.concat([['premio']]).forEach(([k])=>{$('#a_'+k).onchange=e=>{S.settings.ind[k]=num(e.target.value);persistSettings();render()}});
+}
+function viewCommesse(){
+  $('#title').innerHTML='Commesse<small>ore per commessa, '+YEAR+'</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const per=S.months.map(m=>monthCalc(m).com);
+  const AC=allCommesse(),names=AC.map(c=>c[0]);
+  per.forEach(p=>Object.keys(p).forEach(k=>{if(!names.includes(k))names.push(k)}));
+  const code=Object.fromEntries(AC);const custom=(S.settings.nc||[]).map(o=>o.n);
+  const data=names.map(n=>({n,code:code[n]||'',m:per.map(p=>p[n]||0)})).map(o=>({...o,t:o.m.reduce((a,b)=>a+b,0)})).filter(o=>o.t>0||custom.includes(o.n)).sort((a,b)=>b.t-a.t);
+  const list=data.map(o=>'<div class="cm"><div>'+esc(o.n)+'</div><div class="tt num">'+hm(o.t)+'</div><div class="cd">'+esc(o.code)+'</div><div class="cd right num">'+MESI[cur].slice(0,3)+' '+hm(o.m[cur])+'</div></div>').join('');
+  const head='<tr><th>Commessa</th>'+MESI.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')+'<th>Tot</th></tr>';
+  const body=data.map(o=>'<tr><td>'+esc(o.n)+'</td>'+o.m.map(v=>'<td class="num">'+(v?hm(v):'·')+'</td>').join('')+'<td class="num"><b>'+hm(o.t)+'</b></td></tr>').join('');
+  $('#main').innerHTML='<button class="btn p" id="addc" style="width:100%;margin-top:6px">Nuova commessa</button><h2>Totale anno</h2><div class="list">'+(list||'<div class="cm empty">Nessuna ora assegnata</div>')+'</div><h2>Mese per mese</h2><div class="tw"><table>'+head+body+'</table></div>';
+  $('#addc').onclick=sheetCommessa;
+}
+function sheetCommessa(){
+  $('#layer').innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-label="Nuova commessa"><h3>Nuova commessa</h3>'+
+   '<div class="f" style="margin-top:10px"><label for="cN">Nome</label><input id="cN" type="text" autocomplete="off"></div>'+
+   '<div class="f" style="margin-top:10px"><label for="cC">Codice</label><input id="cC" type="text" autocomplete="off" placeholder="es. C-26-500"></div>'+
+   '<div class="btns"><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Aggiungi</button></div></div></div>';
+  const close=()=>{$('#layer').innerHTML='';render()};
+  $('#bg').onclick=e=>{if(e.target.id==='bg')close()};$('#can').onclick=close;
+  $('#ok').onclick=()=>{const n=$('#cN').value.trim(),c=$('#cC').value.trim();
+    if(!n){toast('Inserisci il nome');return}
+    if(allCommesse().some(q=>q[0].toLowerCase()===n.toLowerCase())){toast('Esiste già');return}
+    S.settings.nc=(S.settings.nc||[]).concat([{n,c}]);persistSettings();close();toast('Commessa aggiunta')};
+}
+function viewTrasferte(){
+  $('#title').innerHTML='Trasferte '+YEAR+'<small>costi pasti e indennità, per luogo e per trasferta</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const T=trips().reverse();
+  const co=T.reduce((a,o)=>a+o.costi,0),gu=T.reduce((a,o)=>a+o.ind,0);
+  const net=v=>(v>0?'+':v<0?'-':'')+eur(Math.abs(v));
+  const G={};
+  T.forEach(o=>{const g=G[o.key]=G[o.key]||{l:o.l,n:0,giorni:0,costi:0,ind:0,premio:0,straord:0};g.n++;g.giorni+=o.giorni;g.costi+=o.costi;g.ind+=o.ind;g.premio+=o.premio;g.straord+=o.straord});
+  const gl=Object.values(G).sort((a,b)=>b.ind-a.ind).map(g=>'<div class="mrow"><div class="t">'+esc(g.l)+'</div><div class="big num '+cls(g.ind-g.costi)+'">'+net(g.ind-g.costi)+'</div><div class="st"><span>'+g.n+(g.n===1?' trasferta':' trasferte')+' · '+g.giorni+(g.giorni===1?' giorno':' giorni')+'</span><span>costi <b class="num">'+eur(g.costi)+'</b></span><span>indennità <b class="num">'+eur(g.ind)+'</b></span>'+(g.premio?'<span>premio <b class="num">'+eur(g.premio)+'</b></span>':'')+(g.straord?'<span>straord. <b class="num">'+sg(g.straord)+'</b></span>':'')+'</div></div>').join('');
+  const rows=T.map((o,i)=>{
+    const a=o.ti?isoFmt(o.ti):dmy(o.first.getMonth(),o.first.getDate()),b=o.tf?isoFmt(o.tf):dmy(o.last.getMonth(),o.last.getDate());
+    const n=o.ind-o.costi;
+    return '<button class="mrow" data-t="'+i+'"><div class="t">'+esc(o.l)+(o.estero?' <span class="chip c-TRASFERTA">Estero</span>':'')+'</div><div class="big num '+cls(n)+'">'+net(n)+'</div><div class="st"><span>'+(a===b?a:a+' → '+b)+'</span><span>'+o.giorni+(o.giorni===1?' giorno':' giorni')+'</span><span>costi <b class="num">'+eur(o.costi)+'</b></span><span>indennità <b class="num">'+eur(o.ind)+'</b></span>'+(o.ore!=null?'<span>durata <b class="num">'+hm(o.ore*60)+'</b> · trasferta <b class="num">'+eur(o.trasf)+'</b></span>':'<span>manca inizio/fine</span>')+(o.premio?'<span>premio oltre 6 giorni <b class="num">'+eur(o.premio)+'</b></span>':'')+(o.straord?'<span>straord. <b class="num">'+sg(o.straord)+'</b></span>':'')+'</div></button>';
+  }).join('');
+  $('#main').innerHTML='<div class="cards"><div class="card rip"><div class="k">Costi pasti</div><div class="v num">'+eur(co)+'</div><div class="sub">'+T.length+(T.length===1?' trasferta':' trasferte')+'</div></div><div class="card tot"><div class="k">Indennità</div><div class="v num">'+eur(gu)+'</div><div class="sub">guadagno lordo</div></div>'+
+   '<div class="card saldo'+(gu-co<0?' neg':'')+' wide"><div class="k">Differenza indennità - costi</div><div class="v num">'+net(gu-co)+'</div></div></div>'+
+   (gl?'<h2>Totale per luogo</h2><div class="list">'+gl+'</div>':'')+
+   '<h2>Elenco trasferte</h2>'+(rows?'<div class="list">'+rows+'</div>':'<div class="note">Nessuna trasferta. Scegli "Trasferta" come giustificativo in un giorno e indica il luogo.</div>');
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const o=T[+b.dataset.t];cur=o.mi;tab='mese';render();scrollTo(0,0)});
+}
+
+/* ---------- busta paga ---------- */
+const EUR2=n=>n.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function fixedPay(y,mi){
+  const st=peekYear(y)||S,p=st.settings.pay,ms=new Date(y,mi,1);
+  const MB=((st.settings.ccnl||CCNL_DEF).minimi||CCNL_DEF.minimi),cc=st.settings.ccnl||CCNL_DEF;let mn=MB[0][1];
+  if(p.minOv!=null)mn=p.minOv;else MB.forEach(q=>{if(new Date(q[0]+'T00:00')<=ms)mn=q[1]});
+  let sc=p.scatti||0;
+  if(p.nextApa){let dt=new Date(p.nextApa+'T00:00');while(dt<=ms&&sc<(cc.apaMax||7)){sc++;dt=new Date(dt.getFullYear()+2,dt.getMonth(),dt.getDate())}}
+  const nw=p.dal&&p.salProf2!=null&&new Date(p.dal+'T00:00')<=ms,sp=nw?p.salProf2:p.salProf;
+  return {min:mn,sc,scV:sc*p.apa,sal:sp,adp:p.adp,tot:mn+sc*p.apa+sp+p.adp};
+}
+function nightMin(B,C){if(B==null||C==null)return 0;const e=C<B?C+1440:C;let t=0;
+  [[0,360],[1320,1800],[2760,2880]].forEach(w=>{t+=Math.max(0,Math.min(e,w[1])-Math.max(B,w[0]))});return t}
+const ZEROV={straord:0,strH:0,notteInd:0,nightH:0,fest:0,az:0,ticket:0};
+function monthVars(y,mi){
+  const st=peekYear(y);if(!st)return Object.assign({},ZEROV);
+  const cc=st.settings.ccnl||CCNL_DEF,rows=st.months[mi],rate=fixedPay(y,mi).tot/((st.settings.pay.div)||160),amts=st.settings.ind,HL=holList(y);
+  let straord=0,strH=0,nmin=0,fest=0,az=0,tk=0;
+  rows.forEach(r=>{
+    const dc=dayCalc(r),H=r[7],x=r[11]||{},dt=new Date(y,mi,r[0]);
+    const isHol=HL.some(q=>q[0]===mi+1&&q[1]===r[0]),isFest=dt.getDay()===0||isHol;
+    if(!dc.empty){
+      if((H==='TRASFERTA'||H==='NOTTE')&&dc.J>0){const mg=(H==='NOTTE'?(isFest?cc.mgNF:cc.mgNot):(isFest?cc.mgFest:cc.mgFer))/100;straord+=dc.J/60*rate*(1+mg);strH+=dc.J}
+      if(!CREDIT.includes(H)&&H!=='MEZZA FERIE'){nmin+=nightMin(r[1],r[2]);if(isHol&&dt.getDay()!==0&&dc.I>0&&H!=='FESTIVO')fest+=dc.I/60*(cc.festPerc/100)*rate}
+      tk+=dc.ticket;
+    }
+    az+=(x.ind||[]).reduce((q,k)=>q+(amts[k]||0),0)*(x.es?1.3:1);
+  });
+  const nh=Math.floor(nmin/60)+(nmin%60>30?1:0);
+  return {straord,strH,notteInd:nh*cc.notteOra,nightH:nh,fest,az,ticket:tk};
+}
+function irpefAnn(R){
+  let lor=R<=28000?R*.23:R<=50000?28000*.23+(R-28000)*.33:28000*.23+22000*.33+(R-50000)*.43;
+  let d=R<=15000?1955:R<=28000?1910+1190*(28000-R)/13000:R<=50000?1910*(50000-R)/22000:0;
+  if(R>25000&&R<=35000)d+=65;
+  return {lor,d,netta:Math.max(0,lor-d)};
+}
+function calcBusta(y,mi){
+  const st=peekYear(y),p=st.settings.pay,fx=fixedPay(y,mi);
+  const pm=mi===0?[y-1,11]:[y,mi-1];
+  const vv=p.varPrec?monthVars(pm[0],pm[1]):monthVars(y,mi);
+  const pm2=p.varPrec?new Date(y,mi-2,1):new Date(y,mi,1);vv.az=monthVars(pm2.getFullYear(),pm2.getMonth()).az;vv.azM=pm2.getMonth();
+  const tk=monthVars(y,mi).ticket;
+  // trasferta e rimborsi: stesso mese
+  const T=trips();let trV=0,trTax=0;
+  const ex0=p.regTrasf==='vitto'?2/3:p.regTrasf==='vittoalloggio'?1/3:1;
+  T.forEach(o=>o.alloc.forEach(a=>{if(a.y===y&&a.m===mi){trV+=a.v;const ex=a.p?0:Math.min(a.v,(a.es?77.47:46.48)*ex0);trTax+=a.v-ex}}));
+  let rimb=0,ecc=0;
+  st.months[mi].forEach(r=>{const x=r[11];if(!x)return;const m=(x.pr||0)+(x.ce||0),cap=((x.pr>0&&x.ce>0)?40:15)*(x.es?1.3:1),ok=Math.min(m,cap);rimb+=ok+(x.se||0);ecc+=m-ok});
+  const extraM=mi===11?fx.tot:mi===6?fixedPay(y,5).tot:0;
+  const pnw=p.dal&&p.premio2!=null&&new Date(p.dal+'T00:00')<=new Date(y,mi,1),prem=(pnw?p.premio2:p.premio)||0,fringe=p.ticket>8?(p.ticket-8)*tk:0;
+  const variab=vv.straord+vv.notteInd+vv.fest+vv.az+(p.spez||0);
+  const imp=fx.tot+extraM+variab+prem+trTax+fringe;const altre=p.altre||0;
+  const inps=imp*p.inps/100,fondo=fx.tot*(p.fondo||0)/100,taxM=imp-inps-fondo-altre;
+  const kInps=1-p.inps/100;
+  const R=14*(fx.tot*kInps-fx.tot*(p.fondo||0)/100)-12*altre;
+  const ir=irpefAnn(R);let ul=0;
+  if(p.cuneo&&R>20000)ul=R<=32000?1000:R<=40000?1000*(40000-R)/8000:0;
+  if(p.ulM!=null)ul=p.ulM*12;const netta=Math.max(0,ir.lor-ir.d-ul),irM=R>0?netta*taxM/R:0;
+  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0):taxM*(regP+(p.addCom||0))/100;
+  const lordo=fx.tot+extraM+variab+prem+trV;
+  const trattenute=inps+fondo+altre+irM+addM;
+  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
+}
+function viewBusta(){
+  $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
+  $('#prev').hidden=$('#next').hidden=false;
+  const p=S.settings.pay,b=calcBusta(YEAR,cur),f=b.fx,v=b.vv;
+  const row=(l,val,h)=>'<div class="kv"><div style="min-width:0"><div>'+l+'</div>'+(h?'<div class="sub2">'+h+'</div>':'')+'</div><b class="num">'+val+'</b></div>';
+  const rows=[];
+  rows.push(row('Minimo contrattuale B1',EUR2(f.min),p.minOv!=null?'valore inserito da te':'da CCNL, in vigore nel mese'));
+  if(f.sc)rows.push(row('Scatti di anzianità ('+f.sc+')',EUR2(f.scV),EUR2(p.apa)+' ciascuno'));
+  rows.push(row('Salario professionale',EUR2(f.sal)));
+  if(f.adp)rows.push(row('Assegno ad personam',EUR2(f.adp)));
+  if(b.extraM)rows.push(row(cur===11?'Tredicesima':'Quattordicesima',EUR2(b.extraM),cur===11?'pagata entro il 15 dicembre':'pagata entro il 27 luglio'));
+  const pmN=MESI[b.pm[1]].toLowerCase();
+  const vh=p.varPrec?'ore di '+pmN+', pagate nel mese dopo':'ore del mese';
+  if(v.straord)rows.push(row('Straordinario trasferta e notte',EUR2(v.straord),hm(v.strH)+' ore, '+vh));
+  if(v.notteInd)rows.push(row('Indennità lavoro notturno',EUR2(v.notteInd),v.nightH+' ore a '+String(CC().notteOra).replace('.',',')+' €, '+vh));
+  if(v.fest)rows.push(row('Festivi lavorati',EUR2(v.fest),CC().festPerc+'% della paga oraria, '+vh));
+  if(v.az)rows.push(row('Indennità (disponibilità, cantiere, notte, ecc.)',EUR2(v.az),p.varPrec?'indennità di '+MESI[v.azM].toLowerCase()+', pagate dopo due mesi':'indennità del mese'));
+  if(p.spez)rows.push(row('Indennità orario spezzato',EUR2(p.spez),'importo mensile fisso dai parametri'));
+  if(b.prem)rows.push(row('Premio mensile',EUR2(b.prem)));
+  if(b.trV)rows.push(row('Indennità di trasferta',EUR2(b.trV),'esente '+EUR2(b.trV-b.trTax)+', imponibile '+EUR2(b.trTax)));
+  const det=[row('Contributi INPS ('+String(p.inps).replace('.',',')+'%)','-'+EUR2(b.inps)),
+    b.fondo?row('Fondo pensione','-'+EUR2(b.fondo)):'',b.altre?row('Fondo solidarietà e contributo F.Sost.','-'+EUR2(b.altre)):'',
+    row('IRPEF netta','-'+EUR2(b.irM),'reddito annuo stimato '+eur(Math.round(b.R))+(b.ul?', con detrazione cuneo '+eur(Math.round(b.ul)):'')),
+    row('Addizionali regionale e comunale','-'+EUR2(b.addM),(b.rata?'rate dell\'anno precedente, come in busta':String(b.regP).replace('.',',')+'% + '+String(p.addCom).replace('.',',')+'%'))].join('');
+  const fuori=(b.rimb?row('Rimborsi spese non imponibili',EUR2(b.rimb),b.ecc>0.005?'oltre i limiti di vitto restano a tuo carico '+EUR2(b.ecc):'pasti entro il limite e spese extra'):'')+
+    (b.tk?row('Buoni pasto maturati',b.tk+' ticket',p.ticket?'valore '+EUR2(b.tk*p.ticket)+', non in busta':'imposta il valore nei parametri'):'');
+  const fld=(id,l,val,ty)=>'<div class="kv"><label for="'+id+'" style="margin:0;font-size:15px;color:var(--fg)">'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" inputmode="decimal" value="'+esc(val)+'"></div>';
+  const cb=(id,l,on)=>'<label class="ck" for="'+id+'" style="padding:11px 14px"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'><span>'+l+'</span></label>';
+  const dz=x=>x==null?'':String(x).replace('.',',');
+  $('#main').innerHTML='<div class="cards"><div class="card saldo wide"><div class="k">Netto stimato</div><div class="v num">'+EUR2(b.netto)+'</div><div class="sub">lordo '+EUR2(b.lordo)+' · trattenute '+EUR2(b.trattenute)+(b.rimb?' · rimborsi '+EUR2(b.rimb):'')+'</div></div></div>'+
+   '<h2>Competenze</h2><div class="list">'+rows.join('')+row('<b>Totale lordo</b>','<b>'+EUR2(b.lordo)+'</b>')+'</div>'+
+   '<h2>Trattenute</h2><div class="list">'+det+row('<b>Totale trattenute</b>','<b>-'+EUR2(b.trattenute)+'</b>')+'</div>'+
+   (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
+   '<div class="note">Le imposte sono una stima: il reddito annuo è proiettato da questo mese e le aliquote sono quelle in vigore nel 2026. I valori del CCNL Mobilità/Area Attività Ferroviarie del 22 maggio 2025 valgono fino a giugno 2026: dopo uso l\'ultimo importo noto.</div>'+
+   '<h2>Parametri</h2><div class="list">'+
+   '<div class="kv"><div style="min-width:0">Livello B1<div class="sub2">Specialista Tecnico Amministrativo</div></div></div>'+
+   fld('p_min','Minimo mensile (vuoto = da CCNL)',dz(p.minOv))+fld('p_sc','Scatti di anzianità maturati',p.scatti)+
+   fld('p_apa','Prossimo scatto dal',p.nextApa,'date')+fld('p_av','Valore di uno scatto (€)',dz(p.apa))+
+   fld('p_sp','Salario professionale (€)',dz(p.salProf))+fld('p_ad','Assegno ad personam (€)',dz(p.adp))+
+   fld('p_pr','Premio mensile (€)',dz(p.premio))+fld('p_tk','Valore del ticket (€)',dz(p.ticket))+
+   fld('p_in','Contributi INPS a tuo carico (%)',dz(p.inps))+fld('p_fo','Fondo pensione (% della paga)',dz(p.fondo))+
+   fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dl','Nuovi valori validi dal',p.dal,'date')+fld('p_s2','Nuovo salario professionale (€)',dz(p.salProf2))+fld('p_m2','Nuovo salario di produttività mensile (€)',dz(p.premio2))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile addizionale comunale Roma (€, vuoto = stima)',dz(p.rataCom))+
+   '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
+   cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
+  const bindP=(id,fn)=>{const e=$(id);e.onchange=()=>{fn(e);persistSettings();render()}};
+  const nz=e=>e.value.trim()===''?null:num(e.value);
+  bindP('#p_min',e=>p.minOv=nz(e));bindP('#p_sc',e=>p.scatti=Math.max(0,Math.min(7,Math.round(num(e.value)))));
+  bindP('#p_apa',e=>p.nextApa=e.value);bindP('#p_av',e=>p.apa=num(e.value));bindP('#p_sp',e=>p.salProf=num(e.value));
+  bindP('#p_ad',e=>p.adp=num(e.value));bindP('#p_pr',e=>p.premio=num(e.value));bindP('#p_tk',e=>p.ticket=num(e.value));
+  bindP('#p_in',e=>p.inps=num(e.value));bindP('#p_fo',e=>p.fondo=num(e.value));bindP('#p_ar',e=>p.addReg=nz(e));bindP('#p_ac',e=>p.addCom=num(e.value));
+  bindP('#p_dl',e=>p.dal=e.value);bindP('#p_s2',e=>p.salProf2=nz(e));bindP('#p_m2',e=>p.premio2=nz(e));bindP('#p_dv',e=>p.div=num(e.value)||160);bindP('#p_sz',e=>p.spez=num(e.value));bindP('#p_al',e=>p.altre=num(e.value));bindP('#p_um',e=>p.ulM=nz(e));bindP('#p_rr',e=>p.rataReg=nz(e));bindP('#p_rc',e=>p.rataCom=nz(e));bindP('#p_rt',e=>p.regTrasf=e.value);bindP('#p_vp',e=>p.varPrec=e.checked);bindP('#p_cu',e=>p.cuneo=e.checked);
+}
+
+/* ---------- scheda giorno ---------- */
+function openSheet(i){
+  const r=S.months[cur][i].slice(),d=new Date(YEAR,cur,r[0]),x=r[11]||{},ia=S.settings.ind;
+  const opt=(arr,v,blank)=>'<option value="">'+blank+'</option>'+arr.map(x=>'<option'+(x===v?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  const cn=allCommesse().map(c=>c[0]);
+  [r[8],r[9]].forEach(x=>{if(x&&!cn.includes(x))cn.push(x)});
+  const ti=(id,l,v)=>'<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="time" value="'+tm(v)+'"></div>';
+  $('#layer').innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-label="Modifica giorno"><h3>'+['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][d.getDay()]+' '+r[0]+' '+MESI[cur].toLowerCase()+'</h3>'+
+   '<div class="prev num" id="prev2"></div>'+
+   '<div class="f"><label for="fH">Giustificativo</label><select id="fH">'+opt(GIUST.map(label),label(r[7]),'Giornata normale')+'</select></div>'+
+   '<div class="f" id="wAm" style="margin-top:10px"><label for="fAm">Altra metà della giornata</label><select id="fAm"><option value="">In sede, con entrata e uscita</option><option value="ferie"'+(x.am==='ferie'?' selected':'')+'>Ferie</option><option value="permesso"'+(x.am==='permesso'?' selected':'')+'>Permesso</option></select></div>'+
+   '<div class="grid" style="margin-top:10px">'+ti('fB','Entrata',r[1])+ti('fC','Uscita',r[2])+'</div>'+
+   '<div class="f" style="margin-top:10px"><label for="fK">Commessa</label><select id="fK">'+opt(cn,r[8],'Nessuna')+'</select></div>'+
+   '<details'+((r[3]!=null||r[5]!=null||r[9])?' open':'')+'><summary>Permesso, pausa pranzo, seconda commessa</summary>'+
+   '<div class="grid" style="margin-top:8px">'+ti('fD','Permesso da',r[3])+ti('fE','Permesso a',r[4])+ti('fF','Pausa pranzo da',r[5])+ti('fG','Pausa pranzo a',r[6])+'</div>'+
+   '<div class="grid" style="margin-top:10px"><div class="f"><label for="fM">Seconda commessa</label><select id="fM">'+opt(cn,r[9],'Nessuna')+'</select></div>'+ti('fN','Ore seconda',r[10])+'</div></details>'+
+   '<details id="dT"'+((r[7]==='TRASFERTA'||r[7]==='NOTTE'||Object.keys(x).length)?' open':'')+'><summary>Trasferta, ticket e indennità</summary>'+
+   '<div class="f" style="margin-top:8px"><label for="fL">Luogo trasferta / notte</label><input id="fL" type="text" value="'+esc(x.l||'')+'"></div>'+
+   '<div class="grid" style="margin-top:10px"><div class="f" style="grid-column:1/-1"><label for="fTi">Inizio trasferta</label><input id="fTi" type="datetime-local" value="'+esc(x.ti&&x.ti.length>10?x.ti:'')+'"></div><div class="f" style="grid-column:1/-1"><label for="fTf">Fine trasferta</label><input id="fTf" type="datetime-local" value="'+esc(x.tf&&x.tf.length>10?x.tf:'')+'"></div>'+
+   '<button type="button" class="btn" id="fillT" style="grid-column:1/-1;min-height:40px">Usa entrata e uscita del giorno</button><div class="note" style="grid-column:1/-1;margin:0">Per una trasferta di più giorni compila inizio e fine solo nel primo giorno. L\'indennità si ripartisce sui giorni da sola.</div>'+
+   '<div class="f"><label for="fPr">Costo pranzo (€)</label><input id="fPr" type="text" inputmode="decimal" value="'+(x.pr?String(x.pr).replace('.',','):'')+'"></div><div class="f"><label for="fCe">Costo cena (€)</label><input id="fCe" type="text" inputmode="decimal" value="'+(x.ce?String(x.ce).replace('.',','):'')+'"></div></div>'+
+   '<div class="f" style="margin-top:10px"><label for="fSe">Spese Extra (€)</label><input id="fSe" type="text" inputmode="decimal" value="'+(x.se?String(x.se).replace('.',','):'')+'"></div>'+
+   '<div class="f" style="margin-top:10px"><label for="fTk">Ticket</label><select id="fTk"><option value="">Automatico (oltre 6 ore)</option>'+[0,1,2].map(n=>'<option value="'+n+'"'+(x.tk===n?' selected':'')+'>'+n+(n===1?' ticket':' ticket')+'</option>').join('')+'</select></div>'+
+   '<label class="ck" for="fEs" style="margin-top:6px"><input type="checkbox" id="fEs"'+(x.es?' checked':'')+'><span>Trasferta estera</span></label>'+
+   '<div style="margin-top:6px">'+IND.map(([k,n])=>'<label class="ck" for="i_'+k+'"><input type="checkbox" id="i_'+k+'"'+((x.ind||[]).includes(k)?' checked':'')+'><span>'+n+'</span><em>'+eur(ia[k])+'</em></label>').join('')+'</div></details>'+
+   '<div class="btns"><button class="btn d" id="clr">Svuota</button><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Salva</button></div></div></div>';
+  const read=()=>{const h=$('#fH').value.toUpperCase()||null;
+    const a=[r[0],pt($('#fB').value),pt($('#fC').value),pt($('#fD').value),pt($('#fE').value),pt($('#fF').value),pt($('#fG').value),h,$('#fK').value||null,$('#fM').value||null,pt($('#fN').value)];
+    const ex={},l=$('#fL').value.trim();if(l)ex.l=l;if($('#fTi').value)ex.ti=$('#fTi').value;if($('#fTf').value)ex.tf=$('#fTf').value;
+    if(num($('#fPr').value)>0)ex.pr=num($('#fPr').value);if(num($('#fCe').value)>0)ex.ce=num($('#fCe').value);if(num($('#fSe').value)>0)ex.se=num($('#fSe').value);
+    if($('#fTk').value!=='')ex.tk=+$('#fTk').value;
+    if($('#fEs').checked)ex.es=true;
+    if(h==='MEZZA SMART'&&$('#fAm').value)ex.am=$('#fAm').value;
+    const ind=IND.map(q=>q[0]).filter(k=>$('#i_'+k).checked);if(ind.length)ex.ind=ind;
+    if(Object.keys(ex).length)a.push(ex);return a};
+  const upd=()=>{$('#wAm').hidden=$('#fH').value.toUpperCase()!=='MEZZA SMART';const x=read(),c=dayCalc(x);$('#prev2').innerHTML=c.empty?'<span class="empty">Nessun dato: non entra nel saldo</span>':'<span>Ore effettive <b>'+hm(c.I)+'</b></span><span>Saldo <b class="'+cls(c.J)+'">'+sg(c.J)+'</b></span>'+(c.ticket?'<span>Ticket'+(c.ticket>1?' ×'+c.ticket:'')+'</span>':'')+(dayEuro(x)?'<span>€ <b>'+eur(dayEuro(x))+'</b></span>':'')};
+  const upd0=upd;
+  const upd2=()=>{upd0();const pj=projU(read());if(pj!=null){$('#prev2').insertAdjacentHTML('afterbegin','<span>Uscita prevista <b style="color:var(--accent)">'+tm(pj)+'</b></span><button type="button" class="chip" id="useP" style="border:0">Usa</button>');$('#useP').onclick=()=>{$('#fC').value=tm(pj);upd2()}}};
+  document.querySelectorAll('.sheet input,.sheet select').forEach(e=>e.oninput=upd2);upd2();
+  $('#fH').addEventListener('change',()=>{const h=$('#fH').value.toUpperCase();if(h==='TRASFERTA'||h==='NOTTE')$('#dT').open=true});
+  $('#fillT').onclick=()=>{const b=$('#fB').value,c=$('#fC').value;if(!b||!c){toast('Inserisci prima entrata e uscita');return}const iso=YEAR+'-'+String(cur+1).padStart(2,'0')+'-'+String(r[0]).padStart(2,'0');$('#fTi').value=iso+'T'+b;$('#fTf').value=iso+'T'+c};
+  const close=()=>{$('#layer').innerHTML='';render()};
+  $('#bg').onclick=e=>{if(e.target.id==='bg')close()};
+  $('#can').onclick=close;
+  $('#ok').onclick=()=>{S.months[cur][i]=read();persistMonth(cur);close();toast('Salvato')};
+  $('#clr').onclick=()=>{S.months[cur][i]=[r[0],null,null,null,null,null,null,null,null,null,null];persistMonth(cur);close()};
+}
+
+/* ---------- PayTime: Altro, Profilo/CCNL, import CCNL, Storico ---------- */
+const backBtn=(t)=>'<button class="btn" id="bk0" style="width:100%;margin:6px 0 4px;text-align:left;padding:0 16px">‹ '+(t||'Altro')+'</button>';
+function bindBack(){const e=$('#bk0');if(e)e.onclick=()=>{sub=sub==='ccnlimp'?'ccnl':null;hv=null;render();scrollTo(0,0)}}
+function viewAltro(){
+  $('#prev').hidden=$('#next').hidden=sub!=='storico';
+  if(sub==='commesse'){viewCommesse();$('#main').insertAdjacentHTML('afterbegin',backBtn());bindBack();return}
+  if(sub==='profilo'||sub==='ccnl')return viewProfilo();
+  if(sub==='ccnlimp')return viewCcnlImport();
+  if(sub==='storico')return viewStorico();
+  $('#title').innerHTML='PayTime<small>Timesheet e busta paga</small>';
+  const a=S.settings.anag,cc=CC();
+  const item=(k,t,s)=>'<button class="kv" data-sub="'+k+'" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit"><div style="min-width:0"><div>'+t+'</div><div class="sub2">'+s+'</div></div><b>›</b></button>';
+  $('#main').innerHTML='<h2>Profilo</h2><div class="list">'+
+    item('profilo','Anagrafica lavoratore',esc(a.nome||'Inserisci i tuoi dati')+(a.azienda?' · '+esc(a.azienda):''))+
+    item('ccnl','Archivio CCNL',esc(cc.nome)+' · livello '+esc(cc.livello))+
+    item('ccnlimp','Carica CCNL da PDF','estrae minimi, maggiorazioni e orario, poi li confermi tu')+'</div>'+
+    '<h2>Dati</h2><div class="list">'+
+    item('storico','Storico e confronto cedolini','busta reale contro simulazione, mese per mese')+
+    item('commesse','Commesse','ore per commessa')+'</div>'+
+    '<div class="note">I dati restano su questo dispositivo. Il backup si esporta dal Riepilogo.</div>';
+  document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;render();scrollTo(0,0)});
+}
+function fieldRow(id,l,val,ty){return '<div class="kv"><label for="'+id+'" style="margin:0;font-size:15px;color:var(--fg)">'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" inputmode="'+(ty==='date'||!ty?'text':'decimal')+'" value="'+esc(val==null?'':val)+'"></div>'}
+const dzs=x=>x==null?'':String(x).replace('.',',');
+function viewProfilo(){
+  const full=sub==='ccnl';
+  $('#title').innerHTML=full?'Archivio CCNL<small>valori usati nei calcoli</small>':'Anagrafica<small>dati del lavoratore</small>';
+  const a=S.settings.anag,cc=CC(),p=S.settings.pay;
+  let h=backBtn();
+  if(!full){
+    h+='<div class="list">'+fieldRow('a_n','Nome',a.nome)+fieldRow('a_az','Azienda',a.azienda)+fieldRow('a_se','Sede di lavoro',a.sede)+fieldRow('a_rg','Regione (addizionale)',a.regione)+fieldRow('a_cm','Comune (addizionale)',a.comune)+'</div>'+
+      '<div class="note">Le aliquote delle addizionali e le detrazioni si impostano nella scheda Busta, in Parametri.</div>';
+  }else{
+    h+='<div class="list">'+fieldRow('c_n','Contratto',cc.nome)+fieldRow('c_l','Livello / posizione',cc.livello)+fieldRow('c_q','Qualifica / figura',cc.qualifica)+
+      fieldRow('c_os','Orario settimanale (ore)',dzs(cc.orSett))+fieldRow('c_dv','Divisore orario',dzs(p.div))+fieldRow('c_fe','Giorni di ferie annui',dzs(S.settings.ferieTot))+'</div>'+
+      '<h2>Retribuzione</h2><div class="list">'+fieldRow('c_apa','Scatto di anzianità (€)',dzs(p.apa))+fieldRow('c_am','Scatti massimi',dzs(cc.apaMax))+fieldRow('c_sp','Salario professionale (€)',dzs(p.salProf))+
+      '<div class="kv"><div style="min-width:0">Tredicesima / quattordicesima<div class="sub2">pagate entro il '+esc(cc.tredMese)+' e il '+esc(cc.quatMese)+'</div></div></div></div>'+
+      '<h2>Maggiorazioni straordinario (%)</h2><div class="list">'+fieldRow('c_m1','Feriale diurno',dzs(cc.mgFer))+fieldRow('c_m2','Feriale notturno e festivo diurno',dzs(cc.mgNot))+fieldRow('c_m3','Festivo diurno in trasferta',dzs(cc.mgFest))+fieldRow('c_m4','Festivo notturno',dzs(cc.mgNF))+'</div>'+
+      '<h2>Indennità</h2><div class="list">'+fieldRow('c_no','Lavoro notturno (€ all\'ora)',dzs(cc.notteOra))+fieldRow('c_fp','Maggiorazione festivi lavorati (%)',dzs(cc.festPerc))+fieldRow('c_do','Domenica (€)',dzs(S.settings.ind.dom))+'</div>'+
+      '<h2>Minimi contrattuali mensili</h2><div class="list" id="minl">'+cc.minimi.map((m,i)=>'<div class="kv"><input data-mi="'+i+'" data-f="d" type="date" value="'+m[0]+'" style="flex:1"><input data-mi="'+i+'" data-f="v" inputmode="decimal" value="'+dzs(m[1])+'" style="width:110px"><button class="btn d" data-del="'+i+'" style="min-height:40px">✕</button></div>').join('')+'</div>'+
+      '<div class="btns"><button class="btn" id="addmin">Aggiungi riga</button><button class="btn p" id="goimp">Carica da PDF</button></div>';
+  }
+  $('#main').innerHTML=h;bindBack();
+  const bind=(id,fn)=>{const e=$(id);if(e)e.onchange=()=>{fn(e.value.trim());persistSettings();render()}};
+  const st=S.settings;
+  if(!full){bind('#a_n',v=>a.nome=v);bind('#a_az',v=>a.azienda=v);bind('#a_se',v=>a.sede=v);bind('#a_rg',v=>a.regione=v);bind('#a_cm',v=>a.comune=v)}
+  else{
+    const cs=()=>{st.ccnl=Object.assign({},CC(),st.ccnl)},cset=k=>v=>{cs();st.ccnl[k]=num(v)};
+    bind('#c_n',v=>{cs();st.ccnl.nome=v});bind('#c_l',v=>{cs();st.ccnl.livello=v});bind('#c_q',v=>{cs();st.ccnl.qualifica=v});
+    bind('#c_os',cset('orSett'));bind('#c_dv',v=>st.pay.div=num(v)||160);bind('#c_fe',v=>st.ferieTot=num(v));
+    bind('#c_apa',v=>st.pay.apa=num(v));bind('#c_am',cset('apaMax'));bind('#c_sp',v=>st.pay.salProf=num(v));
+    bind('#c_m1',cset('mgFer'));bind('#c_m2',cset('mgNot'));bind('#c_m3',cset('mgFest'));bind('#c_m4',cset('mgNF'));
+    bind('#c_no',cset('notteOra'));bind('#c_fp',cset('festPerc'));bind('#c_do',v=>st.ind.dom=num(v));
+    document.querySelectorAll('#minl input').forEach(e=>e.onchange=()=>{cs();const m=st.ccnl.minimi.map(x=>x.slice()),i=+e.dataset.mi;if(e.dataset.f==='d')m[i][0]=e.value;else m[i][1]=num(e.value);m.sort((x,y)=>x[0]<y[0]?-1:1);st.ccnl.minimi=m;persistSettings();render()});
+    document.querySelectorAll('#minl [data-del]').forEach(e=>e.onclick=()=>{cs();const m=st.ccnl.minimi.slice();if(m.length>1){m.splice(+e.dataset.del,1);st.ccnl.minimi=m;persistSettings();render()}});
+    $('#addmin').onclick=()=>{cs();const m=st.ccnl.minimi.slice(),l=m[m.length-1];m.push([new Date().getFullYear()+'-01-01',l?l[1]:0]);st.ccnl.minimi=m;persistSettings();render()};
+    $('#goimp').onclick=()=>{sub='ccnlimp';render();scrollTo(0,0)};
+  }
+}
+/* ----- estrazione dal testo del CCNL ----- */
+const itNum=x=>parseFloat(String(x).replace(/\./g,'').replace(',','.'));
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function extractCcnl(text,liv,qual){
+  const t=text.replace(/(\d)\.\s+(\d{3})/g,'$1.$2').replace(/\r/g,''),t1=t.replace(/\s+/g,' ');
+  const out=[],add=(k,label,val,ctx)=>out.push({k,label,val,ctx:ctx||'',on:val!=null&&val!==''&&!(Array.isArray(val)&&!val.length)});
+  const L=reEsc((liv||'').trim());
+  // minimi
+  let mins=null;
+  if(L){const re=/minimi contrattuali/gi;let m;
+    while(!mins&&(m=re.exec(t))){const seg=t.slice(m.index,m.index+3000);
+      const ds=[...seg.matchAll(/(\d{1,2})\s*°?\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})/g)].slice(0,8).map(x=>x[3]+'-'+x[2].padStart(2,'0')+'-'+x[1].padStart(2,'0'));
+      const r=new RegExp('^[ \\t]*'+L+'[ \\t]+((?:\\d{1,3}(?:\\.\\d{3})*,\\d{2}[ \\t]*){2,})','mi').exec(seg);
+      if(r&&ds.length){const vs=r[1].trim().split(/\s+/).map(itNum);const n=Math.min(vs.length,ds.length);
+        if(n>=2)mins={rows:ds.slice(0,n).map((d,i)=>[d,vs[i]]),ctx:r[0].trim()}}}}
+  add('minimi','Minimi contrattuali livello '+(liv||'?'),mins&&mins.rows,mins&&mins.ctx);
+  // anzianità
+  let apa=null,ctxA='';
+  if(L){const re=/aumenti periodici di anzianit/gi;let m;
+    while(apa==null&&(m=re.exec(t))){const seg=t.slice(m.index,m.index+1800);const r=new RegExp('\\b'+L+'\\s+(\\d{1,3},\\d{2})\\b').exec(seg);if(r){apa=itNum(r[1]);ctxA=r[0]}}}
+  add('apa','Scatto di anzianità (€)',apa,ctxA);
+  let r=/massimo maturabile[^.\d]{0,80}?(\d+)/i.exec(t1);add('apaMax','Scatti massimi',r?+r[1]:null,r&&r[0]);
+  r=/dividendo\s+rispettivamente\s+per\s+(\d+)\s+e\s+per\s+(\d+)/i.exec(t1);add('div','Divisore orario',r?+r[2]:null,r&&r[0]);
+  r=/orario ordinario di lavoro settimanale è fissato in (\d+)\s*ore/i.exec(t1);add('orSett','Orario settimanale (ore)',r?+r[1]:null,r&&r[0]);
+  // maggiorazioni
+  let pc=[];{const re=/compenso per lavoro straordinario/gi;let m;
+    while(pc.length<3&&(m=re.exec(t)))pc=[...t.slice(m.index,m.index+1400).matchAll(/:\s*(\d{1,3})\s*%/g)].map(x=>+x[1])}
+  add('mgFer','Straordinario feriale diurno (%)',pc[0]==null?null:pc[0],pc.length?'trovati: '+pc.join('%, ')+'%':'');
+  add('mgNot','Feriale notturno e festivo diurno (%)',pc[1]==null?null:pc[1]);
+  add('mgNF','Festivo notturno (%)',pc[2]==null?null:pc[2]);
+  add('mgFest','Festivo diurno (%)',pc[1]==null?null:pc[1]);
+  r=/indennit[àa] oraria per lavoro notturno[^€]{0,120}?€\s*(\d+,\d+)/i.exec(t1);add('notteOra','Lavoro notturno (€ all\'ora)',r?itNum(r[1]):null,r&&r[0]);
+  r=/giornate domenicali[^€]{0,200}?€\s*(\d+,\d+)/i.exec(t1);add('domenica','Indennità domenicale (€)',r?itNum(r[1]):null,r&&r[0]);
+  // salario professionale
+  let sp=null,ctxS='';const q=(qual||'').trim();
+  if(q){const re=/salario professionale/gi;let m;
+    while(sp==null&&(m=re.exec(t))){const seg=t.slice(m.index,m.index+9000);const rr=new RegExp(reEsc(q)+'[^\\n]*?(\\d{1,3},\\d{2})[ \\t]*$','mi').exec(seg);if(rr){sp=itNum(rr[1]);ctxS=rr[0].trim()}}}
+  add('salProf','Salario professionale ('+(q||'figura?')+')',sp,ctxS);
+  r=/13a? mensilit[àa] è corrisposta entro e non oltre il (\d+ \w+)/i.exec(t1);add('tredMese','Tredicesima pagata entro',r?r[1]:null,r&&r[0]);
+  r=/14a? mensilit[àa] è corrisposta entro e non oltre il (\d+ \w+)/i.exec(t1);add('quatMese','Quattordicesima pagata entro',r?r[1]:null,r&&r[0]);
+  return out;
+}
+async function loadPdfText(file){
+  if(/\.(txt|text|md)$/i.test(file.name))return await file.text();
+  if(!window.pdfjsLib){await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Impossibile caricare il lettore PDF: serve la connessione internet la prima volta.'));document.head.appendChild(s)});
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let txt='';
+  for(let i=1;i<=pdf.numPages;i++){const c=await (await pdf.getPage(i)).getTextContent();let line='',y=null;
+    c.items.forEach(it=>{const yy=it.transform?Math.round(it.transform[5]):0;if(y!==null&&Math.abs(yy-y)>2){txt+=line.trim()+'\n';line=''}y=yy;line+=it.str+' '});txt+=line.trim()+'\n'}
+  return txt;
+}
+let CCX=null;
+function viewCcnlImport(){
+  $('#title').innerHTML='CCNL da PDF<small>estrazione e conferma</small>';
+  const cc=CC();
+  let h=backBtn('Archivio CCNL')+'<div class="list">'+fieldRow('i_l','Livello da cercare',cc.livello)+fieldRow('i_q','Figura (per salario professionale)',cc.qualifica)+'</div>'+
+   '<label class="btn p" for="i_f" style="display:flex;align-items:center;justify-content:center;margin-top:12px">Scegli il file del contratto (PDF o testo)<input id="i_f" type="file" accept=".pdf,.txt,application/pdf,text/plain" style="display:none"></label><div id="i_st" class="note"></div><div id="i_res"></div>';
+  $('#main').innerHTML=h;bindBack();
+  const run=async(file)=>{
+    $('#i_st').textContent='Lettura in corso…';
+    try{const txt=await loadPdfText(file);CCX={items:extractCcnl(txt,$('#i_l').value,$('#i_q').value),file:file.name,len:txt.length};showCcx()}
+    catch(e){$('#i_st').textContent=String(e.message||e)}
+  };
+  $('#i_f').onchange=e=>{if(e.target.files[0]){CCX_FILE=e.target.files[0];run(CCX_FILE)}};
+  if(CCX)showCcx();
+}
+let CCX_FILE=null;
+function showCcx(){
+  const it=CCX.items,ok=it.filter(x=>x.on).length;
+  $('#i_st').textContent=CCX.file+': riconosciuti '+ok+' valori su '+it.length+'. Controlla, correggi e conferma.';
+  const fmt=v=>Array.isArray(v)?v.map(r=>r[0]+': '+dzs(r[1])).join('; '):dzs(v);
+  $('#i_res').innerHTML='<h2>Valori trovati</h2><div class="list">'+it.map((x,i)=>'<div class="kv" style="align-items:flex-start"><label class="ck" style="border:0;padding:0;flex:1;align-items:flex-start"><input type="checkbox" data-x="'+i+'"'+(x.on?' checked':'')+'><span>'+esc(x.label)+'<div class="sub2">'+(x.val==null||x.val===''?'non trovato, inseriscilo a mano nell\'Archivio':esc(x.ctx))+'</div></span></label>'+
+    (Array.isArray(x.val)?'<div class="num" style="font-size:12px;max-width:50%;text-align:right">'+esc(fmt(x.val))+'</div>':'<input data-v="'+i+'" value="'+esc(x.val==null?'':fmt(x.val))+'" style="width:110px">')+'</div>').join('')+'</div>'+
+    '<div class="btns"><button class="btn p" id="i_ok">Conferma e applica</button></div><div class="note">Il riconoscimento è automatico: verifica ogni valore sul contratto prima di confermare.</div>';
+  document.querySelectorAll('[data-x]').forEach(e=>e.onchange=()=>{it[+e.dataset.x].on=e.checked});
+  document.querySelectorAll('[data-v]').forEach(e=>e.onchange=()=>{const x=it[+e.dataset.v];x.val=/^(tred|quat)Mese$/.test(x.k)?e.value.trim():num(e.value);x.on=true;const c=document.querySelector('[data-x="'+e.dataset.v+'"]');if(c)c.checked=true});
+  $('#i_ok').onclick=()=>{
+    const st=S.settings;st.ccnl=Object.assign({},CC(),st.ccnl);st.ccnl.livello=$('#i_l')?$('#i_l').value.trim()||st.ccnl.livello:st.ccnl.livello;if($('#i_q'))st.ccnl.qualifica=$('#i_q').value.trim()||st.ccnl.qualifica;
+    it.filter(x=>x.on&&x.val!=null&&x.val!=='').forEach(x=>{
+      if(x.k==='minimi')st.ccnl.minimi=x.val;else if(x.k==='apa')st.pay.apa=x.val;else if(x.k==='div')st.pay.div=x.val;else if(x.k==='salProf')st.pay.salProf=x.val;
+      else if(x.k==='domenica')st.ind.dom=x.val;else st.ccnl[x.k]=x.val});
+    persistSettings();CCX=null;sub='ccnl';render();scrollTo(0,0);toast&&toast('Valori applicati')};
+}
+/* ----- storico e confronto con cedolini reali ----- */
+function viewStorico(){
+  $('#title').innerHTML='Storico '+YEAR+'<small>'+MESI[cur]+': cedolino reale e simulazione</small>';
+  const H=S.settings.hist,mi=cur;let h=backBtn();
+  const rows=MESI.map((m,i)=>{const r=H[i],b=calcBusta(YEAR,i);const d=r&&r.netto!=null?r.netto-b.netto:null;
+    return '<button class="kv" data-m="'+i+'" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit"><div style="min-width:0"><div>'+m+'</div><div class="sub2">simulato '+EUR2(b.netto)+(r&&r.netto!=null?' · reale '+EUR2(r.netto):' · cedolino non inserito')+'</div></div><b class="num" style="color:'+(d==null?'inherit':Math.abs(d)<25?'var(--posc)':'var(--neg)')+'">'+(d==null?'›':(d>=0?'+':'')+EUR2(d))+'</b></button>'}).join('');
+  const ds=Object.keys(H).map(i=>H[i].netto!=null?H[i].netto-calcBusta(YEAR,+i).netto:null).filter(x=>x!=null);
+  const avg=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:null;
+  h+=(avg!=null?'<div class="cards"><div class="card saldo wide"><div class="k">Scostamento medio ('+ds.length+' mesi)</div><div class="v num">'+(avg>=0?'+':'')+EUR2(avg)+'</div><div class="sub">reale meno simulato: positivo = la simulazione è prudente</div></div></div>':'')+'<h2>Mesi</h2><div class="list">'+rows+'</div>';
+  const cur_=H[mi]||{},b=calcBusta(YEAR,mi);
+  h+='<h2>Cedolino reale di '+MESI[mi]+'</h2><div class="list">'+fieldRow('h_lo','Totale competenze (€)',dzs(cur_.lordo))+fieldRow('h_in','INPS e contributi (€)',dzs(cur_.inps))+fieldRow('h_ir','Imposta netta IRPEF (€)',dzs(cur_.irpef))+fieldRow('h_ad','Addizionali (€)',dzs(cur_.add))+fieldRow('h_tr','Totale trattenute (€)',dzs(cur_.trat))+fieldRow('h_ne','Netto a pagare (€)',dzs(cur_.netto))+'</div>';
+  const cmp=(l,rv,sv)=>rv==null?'':'<div class="kv"><div>'+l+'</div><b class="num">'+EUR2(rv)+' <span class="sub2">sim. '+EUR2(sv)+' ('+(rv-sv>=0?'+':'')+EUR2(rv-sv)+')</span></b></div>';
+  const cm=cmp('Lordo',cur_.lordo,b.lordo)+cmp('INPS e contributi',cur_.inps,b.inps+b.fondo)+cmp('IRPEF netta',cur_.irpef,b.irM)+cmp('Addizionali',cur_.add,b.addM)+cmp('Netto',cur_.netto,b.netto);
+  if(cm)h+='<h2>Confronto</h2><div class="list">'+cm+'</div><div class="note">Differenze piccole sull\'IRPEF sono normali: il cedolino fa il conguaglio sul progressivo dell\'anno, la simulazione usa un\'aliquota media.</div>';
+  $('#main').innerHTML=h;bindBack();
+  document.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>{cur=+e.dataset.m;render();scrollTo(0,0)});
+  const sv=(id,k)=>{$(id).onchange=e=>{const r=H[mi]=H[mi]||{};const v=e.target.value.trim();if(v==='')delete r[k];else r[k]=num(v);if(!Object.keys(r).length)delete H[mi];persistSettings();render()}};
+  sv('#h_lo','lordo');sv('#h_in','inps');sv('#h_ir','irpef');sv('#h_ad','add');sv('#h_tr','trat');sv('#h_ne','netto');
+}
+
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sub=null;hv=null;render();scrollTo(0,0)});
+function go(dir){
+  if(tab==='mese'||tab==='busta'||(tab==='altro'&&sub==='storico')){let m=cur+dir;
+    if(m<0){if(YEAR<=2024)return;setYear(YEAR-1);m=11}else if(m>11){if(YEAR>=2040)return;setYear(YEAR+1);m=0}
+    cur=m}
+  else setYear(YEAR+dir);
+  render();scrollTo(0,0)}
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+render();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+
+</body></html>
