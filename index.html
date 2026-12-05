@@ -393,7 +393,7 @@ function viewMese(ch){
   if(c.usato>0)note='<div class="note">Riporto usato: <b class="num">'+hm(c.usato)+'</b> su <b class="num">'+sg(c.saldo)+'</b></div>';
   else if(c.saldo>=0&&c.riporto>0)note='<div class="note">Il riporto di <b class="num">'+hm(c.riporto)+'</b> non serve e scade a fine mese.</div>';
   const stats=[];
-  if(c.ferie)stats.push(c.ferie+' ferie');if(c.sw)stats.push(c.sw+' smart');if(c.notti)stats.push(c.notti+' notti');if(c.rec)stats.push(c.rec+' rec. notte');if(c.cong)stats.push(c.cong+' congedo');
+  if(c.ferie)stats.push(c.ferie+' ferie');if(c.sw)stats.push(c.sw+(S.settings.smartMax==null?'/5':'/'+S.settings.smartMax)+' smart');if(c.notti)stats.push(c.notti+' notti');if(c.rec)stats.push(c.rec+' rec. notte');if(c.cong)stats.push(c.cong+' congedo');
   if(c.straord)stats.push('straordinario '+sg(c.straord)+' (trasferta + notte, fuori saldo)');
   if(c.ind)stats.push('indennità '+eur(c.ind));if(c.pasti)stats.push('pasti '+eur(c.pasti));if(c.extra)stats.push('spese extra '+eur(c.extra));
   stats.push(c.ticket+' ticket');
@@ -671,11 +671,12 @@ function openSheet(i){
 const backBtn=(t)=>'<button class="btn" id="bk0" style="width:100%;margin:6px 0 4px;text-align:left;padding:0 16px">‹ '+(t||'Altro')+'</button>';
 function bindBack(){const e=$('#bk0');if(e)e.onclick=()=>{sub=sub==='ccnlimp'?'ccnl':null;hv=null;render();scrollTo(0,0)}}
 function viewAltro(){
-  $('#prev').hidden=$('#next').hidden=sub!=='storico';
+  $('#prev').hidden=$('#next').hidden=!['storico','assenze'].includes(sub);
   if(sub==='commesse'){viewCommesse();$('#main').insertAdjacentHTML('afterbegin',backBtn());bindBack();return}
   if(sub==='profilo'||sub==='ccnl')return viewProfilo();
   if(sub==='ccnlimp')return viewCcnlImport();
   if(sub==='storico')return viewStorico();
+  if(sub==='assenze')return viewAssenze();
   $('#title').innerHTML='PayTime<small>Timesheet e busta paga</small>';
   const a=S.settings.anag,cc=CC();
   const item=(k,t,s)=>'<button class="kv" data-sub="'+k+'" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit"><div style="min-width:0"><div>'+t+'</div><div class="sub2">'+s+'</div></div><b>›</b></button>';
@@ -684,6 +685,7 @@ function viewAltro(){
     item('ccnl','Archivio CCNL',esc(cc.nome)+' · livello '+esc(cc.livello))+
     item('ccnlimp','Carica CCNL da PDF','estrae minimi, maggiorazioni e orario, poi li confermi tu')+'</div>'+
     '<h2>Dati</h2><div class="list">'+
+    item('assenze','Ferie, smart working e permessi','saldi, giorni e limite mensile di smart working')+
     item('storico','Storico e confronto cedolini','busta reale contro simulazione, mese per mese')+
     item('commesse','Commesse','ore per commessa')+'</div>'+
     '<div class="note">I dati restano su questo dispositivo. Il backup si esporta dal Riepilogo.</div>';
@@ -828,10 +830,33 @@ function viewStorico(){
   const sv=(id,k)=>{$(id).onchange=e=>{const r=H[mi]=H[mi]||{};const v=e.target.value.trim();if(v==='')delete r[k];else r[k]=num(v);if(!Object.keys(r).length)delete H[mi];persistSettings();render()}};
   sv('#h_lo','lordo');sv('#h_in','inps');sv('#h_ir','irpef');sv('#h_ad','add');sv('#h_tr','trat');sv('#h_ne','netto');sv('#h_im','imp');sv('#h_il','il');sv('#h_dt','dt');
 }
+/* ----- assenze: ferie, smart working, permessi ----- */
+const ASS_TY=[['FERIE','Ferie'],['MEZZA FERIE','Mezza ferie'],['SMART WORKING','Smart working'],['MEZZA SMART','Mezza smart'],['MALATTIA','Malattia'],['CONGEDO','Congedo'],['RECUPERO NOTTE','Recupero notte'],['SMONTANTE NOTTE','Smontante notte'],['EVENTI','Eventi'],['FESTIVO','Festivo']];
+function viewAssenze(){
+  $('#title').innerHTML='Assenze '+MESI[cur]+' '+YEAR+'<small>ferie, smart working e permessi</small>';
+  const st=S.settings,smax=st.smartMax==null?5:st.smartMax,per=S.months.map(m=>monthCalc(m,st.ind)),c=per[cur];
+  const fp=fPrecFor(YEAR),avail=st.ferieTot+fp,used=per.reduce((a,x)=>a+x.ferie,0),res=avail-used;
+  const now=new Date(),isFut=(mi,d)=>new Date(YEAR,mi,d)>now;
+  let plan=0;S.months.forEach((m,mi)=>m.forEach(r=>{const x=r[11]||{};if((r[7]==='FERIE'||r[7]==='MEZZA FERIE'||(r[7]==='MEZZA SMART'&&x.am==='ferie'))&&isFut(mi,r[0]))plan++}));
+  const smLeft=smax-c.sw;
+  let h=backBtn()+'<div class="cards"><div class="card saldo"><div class="k">Smart working '+MESI[cur].toLowerCase()+'</div><div class="v num">'+c.sw+' / '+smax+'</div><div class="sub">'+(smLeft>=0?smLeft+' ancora disponibili':'oltre il limite di '+(-smLeft))+'</div></div>'+
+    '<div class="card rip"><div class="k">Ferie residue</div><div class="v num">'+res+'</div><div class="sub">'+used+' usate su '+avail+(plan?' · '+plan+' ancora da fare':'')+'</div></div></div>';
+  h+='<h2>'+MESI[cur]+'</h2><div class="list">';
+  let any=false;
+  ASS_TY.forEach(([k,l])=>{const ds=S.months[cur].filter(r=>r[7]===k).map(r=>r[0]);if(ds.length){any=true;h+='<div class="kv"><div style="min-width:0"><div>'+l+'</div><div class="sub2">giorni '+ds.join(', ')+'</div></div><b class="num">'+ds.length+'</b></div>'}});
+  if(!any)h+='<div class="kv"><div class="sub2">Nessuna assenza in questo mese</div></div>';
+  h+='</div><div class="note">La mezza ferie e la mezza smart contano 1 giorno ciascuna. Una mezza smart abbinata a mezza ferie conta 1 smart e 1 ferie.</div>';
+  h+='<h2>Smart working e ferie per mese</h2><div class="list">'+per.map((x,i)=>'<button class="kv" data-am="'+i+'" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit"><div>'+MESI[i]+'</div><b class="num" style="color:'+(x.sw>smax?'var(--neg)':'inherit')+'">smart '+x.sw+'/'+smax+' · ferie '+x.ferie+'</b></button>').join('')+'</div>';
+  h+='<h2>Impostazioni</h2><div class="list">'+fieldRow('a_sm','Smart working al mese (giorni)',dzs(smax))+fieldRow('a_ft','Ferie annuali (giorni)',dzs(st.ferieTot))+'</div>';
+  $('#main').innerHTML=h;bindBack();
+  document.querySelectorAll('[data-am]').forEach(e=>e.onclick=()=>{cur=+e.dataset.am;render();scrollTo(0,0)});
+  $('#a_sm').onchange=e=>{st.smartMax=Math.max(0,Math.round(num(e.target.value)));persistSettings();render()};
+  $('#a_ft').onchange=e=>{st.ferieTot=num(e.target.value);persistSettings();render()};
+}
 
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sub=null;hv=null;render();scrollTo(0,0)});
 function go(dir){
-  if(tab==='mese'||tab==='busta'||(tab==='altro'&&sub==='storico')){let m=cur+dir;
+  if(tab==='mese'||tab==='busta'||(tab==='altro'&&(sub==='storico'||sub==='assenze'))){let m=cur+dir;
     if(m<0){if(YEAR<=2024)return;setYear(YEAR-1);m=11}else if(m>11){if(YEAR>=2040)return;setYear(YEAR+1);m=0}
     cur=m}
   else setYear(YEAR+dir);
