@@ -284,7 +284,7 @@ const CC=()=>Object.assign({},CCNL_DEF,(S.settings&&S.settings.ccnl)||{});
 const PAY_DEF={scatti:0,nextApa:'',apa:33.62,salProf:104.02,adp:0,minOv:null,premio:0,ticket:0,inps:9.19,fondo:0,addReg:null,addCom:0.9,rataReg:null,rataCom:null,rataAcc:null,div:160,spez:0,dal:'',salProf2:null,premio2:null,altre:0,ulM:null,varPrec:true,regTrasf:'vitto',cuneo:true};
 const DEFSET=()=>({riporto0:0,ferieTot:0,feriePrec:0,ind:Object.assign({},IND_DEF),pay:Object.assign({},PAY_DEF),ccnl:clone(CCNL_DEF),anag:Object.assign({},ANAG_DEF),hist:{}});
 const YEARS={};
-function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);s.pay=Object.assign({},PAY_DEF,s.pay);s.ccnl=Object.assign(clone(CCNL_DEF),s.ccnl);s.anag=Object.assign({},ANAG_DEF,s.anag);s.hist=s.hist||{};return {months:o.months,settings:s}}
+function normState(o){const s=Object.assign(DEFSET(),o.settings||{});s.ind=Object.assign({},IND_DEF,s.ind);s.pay=Object.assign({},PAY_DEF,s.pay);s.ccnl=Object.assign(clone(CCNL_DEF),s.ccnl);s.anag=Object.assign({},ANAG_DEF,s.anag);s.hist=s.hist||{};s.una=s.una||{};return {months:o.months,settings:s}}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return [Math.floor(n/31),n%31+1]}
 function holList(y){const e=easter(y),em=new Date(y,e[0]-1,e[1]+1);return [[1,1],[1,6],[4,25],[5,1],[6,2],[8,15],[11,1],[12,8],[12,25],[12,26],[em.getMonth()+1,em.getDate()]]}
 function genYear(y){
@@ -545,7 +545,8 @@ function calcBusta(y,mi){
   const extraM=mi===11?fx.tot:mi===6?fixedPay(y,5).tot:0;
   const pnw=p.dal&&p.premio2!=null&&new Date(p.dal+'T00:00')<=new Date(y,mi,1),prem=(pnw?p.premio2:p.premio)||0,fringe=p.ticket>8?(p.ticket-8)*tk:0;
   const variab=vv.straord+vv.notteInd+vv.fest+vv.az+(p.spez||0);
-  const imp=fx.tot+extraM+variab+prem+trTax+fringe;const altre=p.altre||0;
+  const UN=(st.settings.una||{})[mi]||[],unT=UN.reduce((a,x)=>a+(x.v||0),0);
+  const imp=fx.tot+extraM+variab+prem+trTax+fringe+unT;const altre=p.altre||0;
   const inps=imp*p.inps/100,fondo=fx.tot*(p.fondo||0)/100,taxM=imp-inps-fondo-altre;
   const kInps=1-p.inps/100;
   const R=14*(fx.tot*kInps-fx.tot*(p.fondo||0)/100)-12*altre;
@@ -557,9 +558,9 @@ function calcBusta(y,mi){
     if(ok){const A=ytd+taxM,ia=irpefAnn(A),ula=(p.cuneo&&A>20000)?(A<=32000?1000:A<=40000?1000*(40000-A)/8000:0):0;
       irM=Math.max(0,ia.lor-ia.d-ula-(yl-yd));cong={A,lor:ia.lor,det:ia.d+ula,yl,yd}}}
   const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
-  const lordo=fx.tot+extraM+variab+prem+trV;
+  const lordo=fx.tot+extraM+variab+prem+trV+unT;
   const trattenute=inps+fondo+altre+irM+addM;
-  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
+  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,UN,unT,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
 }
 function viewBusta(){
   $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
@@ -579,6 +580,7 @@ function viewBusta(){
   if(v.fest)rows.push(row('Festivi lavorati',EUR2(v.fest),CC().festPerc+'% della paga oraria, '+vh));
   if(v.az)rows.push(row('Indennità (disponibilità, cantiere, notte, ecc.)',EUR2(v.az),p.varPrec?'indennità di '+MESI[v.azM].toLowerCase()+', pagate dopo due mesi':'indennità del mese'));
   if(p.spez)rows.push(row('Indennità orario spezzato',EUR2(p.spez),'importo mensile fisso dai parametri'));
+  (b.UN||[]).forEach(x=>rows.push(row(esc(x.n||'Una tantum'),EUR2(x.v),'importo di questo mese')));
   if(b.prem)rows.push(row('Premio mensile',EUR2(b.prem)));
   if(b.trV)rows.push(row('Indennità di trasferta',EUR2(b.trV),'esente '+EUR2(b.trV-b.trTax)+', imponibile '+EUR2(b.trTax)));
   const det=[row('Contributi INPS ('+String(p.inps).replace('.',',')+'%)','-'+EUR2(b.inps)),
@@ -592,6 +594,7 @@ function viewBusta(){
   const dz=x=>x==null?'':String(x).replace('.',',');
   $('#main').innerHTML='<div class="cards"><div class="card saldo wide"><div class="k">Netto stimato</div><div class="v num">'+EUR2(b.netto)+'</div><div class="sub">lordo '+EUR2(b.lordo)+' · trattenute '+EUR2(b.trattenute)+(b.rimb?' · rimborsi '+EUR2(b.rimb):'')+'</div></div></div>'+
    '<h2>Competenze</h2><div class="list">'+rows.join('')+row('<b>Totale lordo</b>','<b>'+EUR2(b.lordo)+'</b>')+'</div>'+
+   '<h2>Una tantum e premi</h2><div class="list">'+(b.UN.length?b.UN.map((x,i)=>'<div class="kv"><div style="min-width:0">'+esc(x.n||'Una tantum')+'</div><b class="num">'+EUR2(x.v)+'</b><button class="btn d" data-un="'+i+'" style="min-height:40px;flex:0 0 auto">✕</button></div>').join(''):'<div class="kv"><div class="sub2">Nessuno in questo mese</div></div>')+'<div class="kv"><input id="un_n" placeholder="Descrizione (es. premio)" style="flex:1;min-width:0"><input id="un_v" inputmode="decimal" placeholder="€" style="width:90px"></div></div><div class="btns"><button class="btn p" id="un_add">Aggiungi una tantum</button></div>'+
    '<h2>Trattenute</h2><div class="list">'+det+row('<b>Totale trattenute</b>','<b>-'+EUR2(b.trattenute)+'</b>')+'</div>'+
    (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
    '<div class="note">Le imposte sono una stima: il reddito annuo è proiettato da questo mese e le aliquote sono quelle in vigore nel 2026. I valori del CCNL Mobilità/Area Attività Ferroviarie del 22 maggio 2025 valgono fino a giugno 2026: dopo uso l\'ultimo importo noto.</div>'+
@@ -605,6 +608,8 @@ function viewBusta(){
    fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dl','Nuovi valori validi dal',p.dal,'date')+fld('p_s2','Nuovo salario professionale (€)',dz(p.salProf2))+fld('p_m2','Nuovo salario di produttività mensile (€)',dz(p.premio2))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile saldo addizionale comunale (€, vuoto = stima)',dz(p.rataCom))+fld('p_rk','Rata acconto addizionale comunale (€, solo marzo-novembre)',dz(p.rataAcc))+
    '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
    cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
+  $('#un_add').onclick=()=>{const v=num($('#un_v').value);if(!v)return;const U=S.settings.una=S.settings.una||{};(U[cur]=U[cur]||[]).push({n:$('#un_n').value.trim()||'Una tantum',v});persistSettings();render()};
+  document.querySelectorAll('[data-un]').forEach(e=>e.onclick=()=>{const U=S.settings.una[cur];U.splice(+e.dataset.un,1);if(!U.length)delete S.settings.una[cur];persistSettings();render()});
   const bindP=(id,fn)=>{const e=$(id);e.onchange=()=>{fn(e);persistSettings();render()}};
   const nz=e=>e.value.trim()===''?null:num(e.value);
   bindP('#p_min',e=>p.minOv=nz(e));bindP('#p_sc',e=>p.scatti=Math.max(0,Math.min(7,Math.round(num(e.value)))));
