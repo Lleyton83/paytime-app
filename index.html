@@ -557,7 +557,7 @@ function calcBusta(y,mi){
     for(let i=0;i<11;i++){const h=HH[i];if(!h||h.imp==null||h.il==null){ok=false;break}ytd+=h.imp;yl+=h.il;yd+=h.dt||0}
     if(ok){const A=ytd+taxM,ia=irpefAnn(A),ula=(p.cuneo&&A>20000)?(A<=32000?1000:A<=40000?1000*(40000-A)/8000:0):0;
       irM=Math.max(0,ia.lor-ia.d-ula-(yl-yd));cong={A,lor:ia.lor,det:ia.d+ula,yl,yd}}}
-  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(p.rataReg||0)+(p.rataCom||0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
+  const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(mi<=10?(p.rataReg||0)+(p.rataCom||0):0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
   const lordo=fx.tot+extraM+variab+prem+trV+unT;
   const trattenute=inps+fondo+altre+irM+addM;
   return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,UN,unT,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
