@@ -530,6 +530,7 @@ function irpefAnn(R){
   if(R>25000&&R<=35000)d+=65;
   return {lor,d,netta:Math.max(0,lor-d)};
 }
+const numH=v=>{const m=/^\s*(\d+):(\d{1,2})\s*$/.exec(String(v));return m?(+m[1]+(+m[2])/60):num(v)};
 function stoDays(y,mi){const o={a:0,b:0,c:0,r:0},st=peekYear(y);if(!st)return o;const HL=holList(y);
   st.months[mi].forEach(r=>{const x=r[11];if(!x)return;
     if(x.so>0){let f=x.sf;if(!f){const dt=new Date(y,mi,r[0]);f=(dt.getDay()===0||HL.some(q=>q[0]===mi+1&&q[1]===r[0]))?'b':'a'}o[f]+=x.so}
@@ -616,7 +617,7 @@ function viewBusta(){
    fld('p_ar','Addizionale regionale (% , vuoto = auto)',dz(p.addReg))+fld('p_ac','Addizionale comunale (%)',dz(p.addCom))+fld('p_dl','Nuovi valori validi dal',p.dal,'date')+fld('p_s2','Nuovo salario professionale (€)',dz(p.salProf2))+fld('p_m2','Nuovo salario di produttività mensile (€)',dz(p.premio2))+fld('p_dv','Divisore paga oraria (ore)',dz(p.div))+fld('p_sz','Indennità orario spezzato (€ al mese)',dz(p.spez))+fld('p_al','Altre trattenute fisse (€)',dz(p.altre))+fld('p_um','Ulteriore detrazione mensile (€, vuoto = stima)',dz(p.ulM))+fld('p_rr','Rata mensile addizionale regionale Lazio (€, vuoto = stima)',dz(p.rataReg))+fld('p_rc','Rata mensile saldo addizionale comunale (€, vuoto = stima)',dz(p.rataCom))+fld('p_rk','Rata acconto addizionale comunale (€, solo marzo-novembre)',dz(p.rataAcc))+
    '<div class="kv"><label for="p_rt" style="margin:0;font-size:15px;color:var(--fg)">Quota esente trasferta</label><select id="p_rt" style="background:var(--chip);border:0;border-radius:8px;padding:6px;max-width:55%"><option value="solo"'+(p.regTrasf==='solo'?' selected':'')+'>Piena (46,48 €)</option><option value="vitto"'+(p.regTrasf==='vitto'?' selected':'')+'>Con vitto rimborsato</option><option value="vittoalloggio"'+(p.regTrasf==='vittoalloggio'?' selected':'')+'>Vitto e alloggio</option></select></div>'+
    cb('p_vp','Straordinari e indennità pagati il mese dopo',p.varPrec)+cb('p_cu','Detrazione cuneo fiscale (redditi 20-40 mila €)',p.cuneo)+'</div>';
-  const sset=(id,k)=>{$(id).onchange=e=>{const S_=S.settings.str=S.settings.str||{},o=S_[cur]=S_[cur]||{},v=e.target.value.trim();if(v==='')delete o[k];else o[k]=num(v);if(!Object.keys(o).length)delete S_[cur];persistSettings();render()}};
+  const sset=(id,k)=>{$(id).onchange=e=>{const S_=S.settings.str=S.settings.str||{},o=S_[cur]=S_[cur]||{},v=e.target.value.trim();if(v==='')delete o[k];else o[k]=Math.round(numH(v)*100)/100;if(!Object.keys(o).length)delete S_[cur];persistSettings();render()}};
   sset('#so_a','a');sset('#so_b','b');sset('#so_c','c');sset('#so_r','r');
   $('#un_add').onclick=()=>{const v=num($('#un_v').value);if(!v)return;const U=S.settings.una=S.settings.una||{};(U[cur]=U[cur]||[]).push({n:$('#un_n').value.trim()||'Una tantum',v});persistSettings();render()};
   document.querySelectorAll('[data-un]').forEach(e=>e.onclick=()=>{const U=S.settings.una[cur];U.splice(+e.dataset.un,1);if(!U.length)delete S.settings.una[cur];persistSettings();render()});
@@ -654,7 +655,7 @@ function openSheet(i){
    '<div class="f" style="margin-top:10px"><label for="fTk">Ticket</label><select id="fTk"><option value="">Automatico (oltre 6 ore)</option>'+[0,1,2].map(n=>'<option value="'+n+'"'+(x.tk===n?' selected':'')+'>'+n+(n===1?' ticket':' ticket')+'</option>').join('')+'</select></div>'+
    '<label class="ck" for="fEs" style="margin-top:6px"><input type="checkbox" id="fEs"'+(x.es?' checked':'')+'><span>Trasferta estera</span></label>'+
    '<div style="margin-top:6px">'+IND.map(([k,n])=>'<label class="ck" for="i_'+k+'"><input type="checkbox" id="i_'+k+'"'+((x.ind||[]).includes(k)?' checked':'')+'><span>'+n+'</span><em>'+eur(ia[k])+'</em></label>').join('')+'</div></details>'+
-   '<div style="margin-top:12px;padding-top:6px;border-top:1px solid var(--line)"><div class="grid"><div class="f"><label for="fSo">Straordinario approvato (ore)</label><input id="fSo" type="text" inputmode="decimal" value="'+(x.so?String(x.so).replace('.',','):'')+'"></div><div class="f"><label for="fSf">Fascia</label><select id="fSf"><option value="">Automatica</option><option value="a"'+(x.sf==='a'?' selected':'')+'>Feriale diurno</option><option value="b"'+(x.sf==='b'?' selected':'')+'>Notturno o festivo</option><option value="c"'+(x.sf==='c'?' selected':'')+'>Festivo notturno</option></select></div><div class="f"><label for="fSr">Ore recuperate</label><input id="fSr" type="text" inputmode="decimal" value="'+(x.sr?String(x.sr).replace('.',','):'')+'"></div></div><div class="note" style="margin:6px 0 0">Entra nella busta del mese successivo.</div></div>'+
+   '<div style="margin-top:12px;padding-top:6px;border-top:1px solid var(--line)"><div class="grid"><div class="f"><label for="fSo">Straordinario approvato (ore, es. 2,5 o 2:30)</label><input id="fSo" type="text" inputmode="decimal" value="'+(x.so?String(x.so).replace('.',','):'')+'"></div><div class="f"><label for="fSf">Fascia</label><select id="fSf"><option value="">Automatica</option><option value="a"'+(x.sf==='a'?' selected':'')+'>Feriale diurno</option><option value="b"'+(x.sf==='b'?' selected':'')+'>Notturno o festivo</option><option value="c"'+(x.sf==='c'?' selected':'')+'>Festivo notturno</option></select></div><div class="f"><label for="fSr">Ore recuperate (es. 2:30)</label><input id="fSr" type="text" inputmode="decimal" value="'+(x.sr?String(x.sr).replace('.',','):'')+'"></div></div><div class="note" style="margin:6px 0 0">Entra nella busta del mese successivo.</div></div>'+
    '<div class="btns"><button class="btn d" id="clr">Svuota</button><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Salva</button></div></div></div>';
   const read=()=>{const h=$('#fH').value.toUpperCase()||null;
     const a=[r[0],pt($('#fB').value),pt($('#fC').value),pt($('#fD').value),pt($('#fE').value),pt($('#fF').value),pt($('#fG').value),h,$('#fK').value||null,$('#fM').value||null,pt($('#fN').value)];
@@ -662,7 +663,7 @@ function openSheet(i){
     if(num($('#fPr').value)>0)ex.pr=num($('#fPr').value);if(num($('#fCe').value)>0)ex.ce=num($('#fCe').value);if(num($('#fSe').value)>0)ex.se=num($('#fSe').value);
     if($('#fTk').value!=='')ex.tk=+$('#fTk').value;
     if($('#fEs').checked)ex.es=true;
-    if(num($('#fSo').value)>0){ex.so=num($('#fSo').value);if($('#fSf').value)ex.sf=$('#fSf').value}if(num($('#fSr').value)>0)ex.sr=num($('#fSr').value);
+    if(numH($('#fSo').value)>0){ex.so=Math.round(numH($('#fSo').value)*100)/100;if($('#fSf').value)ex.sf=$('#fSf').value}if(numH($('#fSr').value)>0)ex.sr=Math.round(numH($('#fSr').value)*100)/100;
     if(h==='MEZZA SMART'&&$('#fAm').value)ex.am=$('#fAm').value;
     const ind=IND.map(q=>q[0]).filter(k=>$('#i_'+k).checked);if(ind.length)ex.ind=ind;
     if(Object.keys(ex).length)a.push(ex);return a};
