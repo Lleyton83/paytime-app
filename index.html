@@ -530,6 +530,10 @@ function irpefAnn(R){
   if(R>25000&&R<=35000)d+=65;
   return {lor,d,netta:Math.max(0,lor-d)};
 }
+function stoDays(y,mi){const o={a:0,b:0,c:0,r:0},st=peekYear(y);if(!st)return o;const HL=holList(y);
+  st.months[mi].forEach(r=>{const x=r[11];if(!x)return;
+    if(x.so>0){let f=x.sf;if(!f){const dt=new Date(y,mi,r[0]);f=(dt.getDay()===0||HL.some(q=>q[0]===mi+1&&q[1]===r[0]))?'b':'a'}o[f]+=x.so}
+    if(x.sr>0)o.r+=x.sr});return o}
 function calcBusta(y,mi){
   const st=peekYear(y),p=st.settings.pay,fx=fixedPay(y,mi);
   const pm=mi===0?[y-1,11]:[y,mi-1];
@@ -544,7 +548,7 @@ function calcBusta(y,mi){
   st.months[mi].forEach(r=>{const x=r[11];if(!x)return;const m=(x.pr||0)+(x.ce||0),cap=((x.pr>0&&x.ce>0)?40:15)*(x.es?1.3:1),ok=Math.min(m,cap);rimb+=ok+(x.se||0);ecc+=m-ok});
   const extraM=mi===11?fx.tot:mi===6?fixedPay(y,5).tot:0;
   const pnw=p.dal&&p.premio2!=null&&new Date(p.dal+'T00:00')<=new Date(y,mi,1),prem=(pnw?p.premio2:p.premio)||0,fringe=p.ticket>8?(p.ticket-8)*tk:0;
-  const STO=(st.settings.str||{})[mi]||{},rt=fx.tot/((p.div)||160),ccx=st.settings.ccnl||CCNL_DEF;
+  const STOm=(st.settings.str||{})[mi]||{},pmS=p.varPrec?pm:[y,mi],SD=stoDays(pmS[0],pmS[1]),STO={a:(STOm.a||0)+SD.a,b:(STOm.b||0)+SD.b,c:(STOm.c||0)+SD.c,r:(STOm.r||0)+SD.r},rt=fx.tot/((p.div)||160),ccx=st.settings.ccnl||CCNL_DEF;
   const stoA=(STO.a||0)*rt*(1+ccx.mgFer/100),stoB=(STO.b||0)*rt*(1+ccx.mgNot/100),stoC=(STO.c||0)*rt*(1+ccx.mgNF/100),stoR=(STO.r||0)*rt*(1+ccx.mgFer/100),stoT=stoA+stoB+stoC-stoR;
   const variab=vv.straord+vv.notteInd+vv.fest+vv.az+(p.spez||0)+stoT;
   const UN=(st.settings.una||{})[mi]||[],unT=UN.reduce((a,x)=>a+(x.v||0),0);
@@ -562,7 +566,7 @@ function calcBusta(y,mi){
   const regP=p.addReg!=null?p.addReg:(R<=28000?1.73:3.33),rata=(p.rataReg!=null||p.rataCom!=null||p.rataAcc!=null),addM=rata?(mi<=10?(p.rataReg||0)+(p.rataCom||0):0)+((mi>=2&&mi<=10)?(p.rataAcc||0):0):taxM*(regP+(p.addCom||0))/100;
   const lordo=fx.tot+extraM+variab+prem+trV+unT;
   const trattenute=inps+fondo+altre+irM+addM;
-  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,UN,unT,STO,stoT,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
+  return {fx,extraM,vv,tk,prem,trV,trTax,rimb,ecc,fringe,imp,inps,fondo,irM,addM,R,ir,ul,cong,UN,unT,STO,STOm,stoT,regP,rata,altre,lordo,trattenute,netto:lordo-trattenute+rimb,pm};
 }
 function viewBusta(){
   $('#title').innerHTML='Busta paga '+MESI[cur]+' '+YEAR+'<small>stima, non sostituisce la busta vera</small>';
@@ -597,7 +601,7 @@ function viewBusta(){
   const dz=x=>x==null?'':String(x).replace('.',',');
   $('#main').innerHTML='<div class="cards"><div class="card saldo wide"><div class="k">Netto stimato</div><div class="v num">'+EUR2(b.netto)+'</div><div class="sub">lordo '+EUR2(b.lordo)+' · trattenute '+EUR2(b.trattenute)+(b.rimb?' · rimborsi '+EUR2(b.rimb):'')+'</div></div></div>'+
    '<h2>Competenze</h2><div class="list">'+rows.join('')+row('<b>Totale lordo</b>','<b>'+EUR2(b.lordo)+'</b>')+'</div>'+
-   '<h2>Straordinario approvato (ore)</h2><div class="list">'+fld('so_a','Feriale diurno (+'+CC().mgFer+'%)',dz(b.STO.a))+fld('so_b','Notturno o festivo diurno (+'+CC().mgNot+'%)',dz(b.STO.b))+fld('so_c','Festivo notturno (+'+CC().mgNF+'%)',dz(b.STO.c))+fld('so_r','Ore recuperate (da detrarre)',dz(b.STO.r))+'</div><div class="note">Ore approvate dal responsabile e pagate in questa busta, oltre a quelle in trasferta o notte già calcolate dal calendario.</div>'+
+   '<h2>Straordinario approvato (ore)</h2><div class="list">'+fld('so_a','Feriale diurno (+'+CC().mgFer+'%)',dz(b.STOm.a))+fld('so_b','Notturno o festivo diurno (+'+CC().mgNot+'%)',dz(b.STOm.b))+fld('so_c','Festivo notturno (+'+CC().mgNF+'%)',dz(b.STOm.c))+fld('so_r','Ore recuperate (da detrarre)',dz(b.STOm.r))+'</div><div class="note">Ore aggiuntive inserite qui per il mese. Le ore segnate nei singoli giorni del mese precedente si sommano da sole.</div>'+
    '<h2>Una tantum e premi</h2><div class="list">'+(b.UN.length?b.UN.map((x,i)=>'<div class="kv"><div style="min-width:0">'+esc(x.n||'Una tantum')+'</div><b class="num">'+EUR2(x.v)+'</b><button class="btn d" data-un="'+i+'" style="min-height:40px;flex:0 0 auto">✕</button></div>').join(''):'<div class="kv"><div class="sub2">Nessuno in questo mese</div></div>')+'<div class="kv"><input id="un_n" placeholder="Descrizione (es. premio)" style="flex:1;min-width:0"><input id="un_v" inputmode="decimal" placeholder="€" style="width:90px"></div></div><div class="btns"><button class="btn p" id="un_add">Aggiungi una tantum</button></div>'+
    '<h2>Trattenute</h2><div class="list">'+det+row('<b>Totale trattenute</b>','<b>-'+EUR2(b.trattenute)+'</b>')+'</div>'+
    (fuori?'<h2>Fuori dal lordo</h2><div class="list">'+fuori+'</div>':'')+
@@ -650,6 +654,7 @@ function openSheet(i){
    '<div class="f" style="margin-top:10px"><label for="fTk">Ticket</label><select id="fTk"><option value="">Automatico (oltre 6 ore)</option>'+[0,1,2].map(n=>'<option value="'+n+'"'+(x.tk===n?' selected':'')+'>'+n+(n===1?' ticket':' ticket')+'</option>').join('')+'</select></div>'+
    '<label class="ck" for="fEs" style="margin-top:6px"><input type="checkbox" id="fEs"'+(x.es?' checked':'')+'><span>Trasferta estera</span></label>'+
    '<div style="margin-top:6px">'+IND.map(([k,n])=>'<label class="ck" for="i_'+k+'"><input type="checkbox" id="i_'+k+'"'+((x.ind||[]).includes(k)?' checked':'')+'><span>'+n+'</span><em>'+eur(ia[k])+'</em></label>').join('')+'</div></details>'+
+   '<div style="margin-top:12px;padding-top:6px;border-top:1px solid var(--line)"><div class="grid"><div class="f"><label for="fSo">Straordinario approvato (ore)</label><input id="fSo" type="text" inputmode="decimal" value="'+(x.so?String(x.so).replace('.',','):'')+'"></div><div class="f"><label for="fSf">Fascia</label><select id="fSf"><option value="">Automatica</option><option value="a"'+(x.sf==='a'?' selected':'')+'>Feriale diurno</option><option value="b"'+(x.sf==='b'?' selected':'')+'>Notturno o festivo</option><option value="c"'+(x.sf==='c'?' selected':'')+'>Festivo notturno</option></select></div><div class="f"><label for="fSr">Ore recuperate</label><input id="fSr" type="text" inputmode="decimal" value="'+(x.sr?String(x.sr).replace('.',','):'')+'"></div></div><div class="note" style="margin:6px 0 0">Entra nella busta del mese successivo.</div></div>'+
    '<div class="btns"><button class="btn d" id="clr">Svuota</button><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Salva</button></div></div></div>';
   const read=()=>{const h=$('#fH').value.toUpperCase()||null;
     const a=[r[0],pt($('#fB').value),pt($('#fC').value),pt($('#fD').value),pt($('#fE').value),pt($('#fF').value),pt($('#fG').value),h,$('#fK').value||null,$('#fM').value||null,pt($('#fN').value)];
@@ -657,6 +662,7 @@ function openSheet(i){
     if(num($('#fPr').value)>0)ex.pr=num($('#fPr').value);if(num($('#fCe').value)>0)ex.ce=num($('#fCe').value);if(num($('#fSe').value)>0)ex.se=num($('#fSe').value);
     if($('#fTk').value!=='')ex.tk=+$('#fTk').value;
     if($('#fEs').checked)ex.es=true;
+    if(num($('#fSo').value)>0){ex.so=num($('#fSo').value);if($('#fSf').value)ex.sf=$('#fSf').value}if(num($('#fSr').value)>0)ex.sr=num($('#fSr').value);
     if(h==='MEZZA SMART'&&$('#fAm').value)ex.am=$('#fAm').value;
     const ind=IND.map(q=>q[0]).filter(k=>$('#i_'+k).checked);if(ind.length)ex.ind=ind;
     if(Object.keys(ex).length)a.push(ex);return a};
