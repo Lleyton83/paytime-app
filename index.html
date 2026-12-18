@@ -255,7 +255,7 @@ function trips(){
       tr.costi+=dayCosti(o.r);tr.ind+=dayInd(o.r);if(o.x.es)tr.estero=true;
       if(!dc.empty&&(o.H==='TRASFERTA'||o.H==='NOTTE'))tr.straord+=dc.J;
     });
-    tr.ore=(new Date(a.tf)-new Date(a.ti))/36e5;
+    tr.pm=(recs[a.idx[0]].x.pm)||'';tr.ore=(new Date(a.tf)-new Date(a.ti))/36e5;
     const al=allocTrasf(tr.ore,tr.estero);
     for(let k=0;k<nd;k++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+k);tr.range.push({y:d.getFullYear(),m:d.getMonth(),d:d.getDate()})}
     al.forEach((v,k)=>{const q=tr.range[Math.min(k,nd-1)];tr.alloc.push({...q,v,es:tr.estero});tr.trasf+=v});
@@ -515,7 +515,10 @@ function monthVars(y,mi){
     const dc=dayCalc(r),H=r[7],x=r[11]||{},dt=new Date(y,mi,r[0]);
     const isHol=HL.some(q=>q[0]===mi+1&&q[1]===r[0]),isFest=dt.getDay()===0||isHol;
     if(!dc.empty){
-      if((H==='TRASFERTA'||H==='NOTTE')&&dc.J>0){const mg=(H==='NOTTE'?(isFest?cc.mgNF:cc.mgNot):(isFest?cc.mgFest:cc.mgFer))/100;straord+=dc.J/60*rate*(1+mg);strH+=dc.J}
+      let pj=dc.J;
+      if(H==='NOTTE'){const dw=dt.getDay(),Bm=r[1],Cm=r[2];
+        if(Bm!=null&&Cm!=null){pj=dw===5?dc.I:dw===6?Math.min(dc.I,Math.max(0,1440-Bm)):0}else pj=0}
+      if((H==='TRASFERTA'||H==='NOTTE')&&pj>0){const mg=(H==='NOTTE'?(isFest?cc.mgNF:cc.mgNot):(isFest?cc.mgFest:cc.mgFer))/100;straord+=pj/60*rate*(1+mg);strH+=pj}
       if(!CREDIT.includes(H)&&H!=='MEZZA FERIE'){nmin+=nightMin(r[1],r[2]);if(isHol&&dt.getDay()!==0&&dc.I>0&&H!=='FESTIVO')fest+=dc.I/60*(cc.festPerc/100)*rate}
       tk+=dc.ticket;
     }
@@ -530,11 +533,12 @@ function irpefAnn(R){
   if(R>25000&&R<=35000)d+=65;
   return {lor,d,netta:Math.max(0,lor-d)};
 }
-const numH=v=>{const m=/^\s*(\d+):(\d{1,2})\s*$/.exec(String(v));return m?(+m[1]+(+m[2])/60):num(v)};
+const numH=v=>{const m=/^\s*(\d+):(\d{1,2})\s*$/.exec(String(v));return m?(+m[1]+(+m[2])/100):num(v)};
+const hmDec=v=>{v=+v||0;const h=Math.floor(v+1e-9),m=Math.round((v-h)*100);return h+m/60};
 function stoDays(y,mi){const o={a:0,b:0,c:0,r:0},st=peekYear(y);if(!st)return o;const HL=holList(y);
   st.months[mi].forEach(r=>{const x=r[11];if(!x)return;
-    if(x.so>0){let f=x.sf;if(!f){const dt=new Date(y,mi,r[0]);f=(dt.getDay()===0||HL.some(q=>q[0]===mi+1&&q[1]===r[0]))?'b':'a'}o[f]+=x.so}
-    if(x.sr>0)o.r+=x.sr});return o}
+    if(x.so>0&&r[7]!=='TRASFERTA'&&r[7]!=='NOTTE'){let f=x.sf;if(!f){const dt=new Date(y,mi,r[0]);f=(dt.getDay()===0||HL.some(q=>q[0]===mi+1&&q[1]===r[0]))?'b':'a'}o[f]+=hmDec(x.so)}
+    if(x.sr>0)o.r+=hmDec(x.sr)});return o}
 function calcBusta(y,mi){
   const st=peekYear(y),p=st.settings.pay,fx=fixedPay(y,mi);
   const pm=mi===0?[y-1,11]:[y,mi-1];
@@ -542,14 +546,18 @@ function calcBusta(y,mi){
   const pm2=p.varPrec?new Date(y,mi-2,1):new Date(y,mi,1);vv.az=monthVars(pm2.getFullYear(),pm2.getMonth()).az;vv.azM=pm2.getMonth();
   const tk=monthVars(y,mi).ticket;
   // trasferta e rimborsi: stesso mese
-  const T=trips();let trV=0,trTax=0;
+  const withYear=(yy,fn)=>{const sS=S,sY=YEAR;try{const q=peekYear(yy);if(!q)return [];S=q;YEAR=yy;return fn()}finally{S=sS;YEAR=sY}};
+  const T=[y-1,y].flatMap(yy=>withYear(yy,trips));
+  const payOf=o=>{let q=(o.pm&&/^\d{4}-\d{2}$/.test(o.pm))?[+o.pm.slice(0,4),+o.pm.slice(5)-1]:null;if(!q){const d=new Date(o.last.getFullYear(),o.last.getMonth()+2,1);q=[d.getFullYear(),d.getMonth()]}return q};
+  const dayPay={};T.forEach(o=>{const q=payOf(o);o.range.forEach(a=>{dayPay[a.y+'-'+a.m+'-'+a.d]=q})});
+  let trV=0,trTax=0;
   const ex0=p.regTrasf==='vitto'?2/3:p.regTrasf==='vittoalloggio'?1/3:1;
-  T.forEach(o=>o.alloc.forEach(a=>{if(a.y===y&&a.m===mi){trV+=a.v;const ex=a.p?0:Math.min(a.v,(a.es?77.47:46.48)*ex0);trTax+=a.v-ex}}));
+  T.forEach(o=>{const q=payOf(o);if(q[0]!==y||q[1]!==mi)return;o.alloc.forEach(a=>{trV+=a.v;const ex=a.p?0:Math.min(a.v,(a.es?77.47:46.48)*ex0);trTax+=a.v-ex})});
   let rimb=0,ecc=0;
-  st.months[mi].forEach(r=>{const x=r[11];if(!x)return;const m=(x.pr||0)+(x.ce||0),cap=((x.pr>0&&x.ce>0)?40:15)*(x.es?1.3:1),ok=Math.min(m,cap);rimb+=ok+(x.se||0);ecc+=m-ok});
+  [y-1,y].forEach(yy=>{const sy=peekYear(yy);if(!sy)return;sy.months.forEach((rows,mm)=>rows.forEach(r=>{const x=r[11];if(!x)return;const q=dayPay[yy+'-'+mm+'-'+r[0]]||[yy,mm];if(q[0]!==y||q[1]!==mi)return;const m=(x.pr||0)+(x.ce||0),cap=((x.pr>0&&x.ce>0)?40:15)*(x.es?1.3:1),ok=Math.min(m,cap);rimb+=ok+(x.se||0);ecc+=m-ok}))});
   const extraM=mi===11?fx.tot:mi===6?fixedPay(y,5).tot:0;
   const pnw=p.dal&&p.premio2!=null&&new Date(p.dal+'T00:00')<=new Date(y,mi,1),prem=(pnw?p.premio2:p.premio)||0,fringe=p.ticket>8?(p.ticket-8)*tk:0;
-  const STOm=(st.settings.str||{})[mi]||{},pmS=p.varPrec?pm:[y,mi],SD=stoDays(pmS[0],pmS[1]),STO={a:(STOm.a||0)+SD.a,b:(STOm.b||0)+SD.b,c:(STOm.c||0)+SD.c,r:(STOm.r||0)+SD.r},rt=fx.tot/((p.div)||160),ccx=st.settings.ccnl||CCNL_DEF;
+  const STOm=(st.settings.str||{})[mi]||{},pmS=p.varPrec?pm:[y,mi],SD=stoDays(pmS[0],pmS[1]),STO={a:hmDec(STOm.a)+SD.a,b:hmDec(STOm.b)+SD.b,c:hmDec(STOm.c)+SD.c,r:hmDec(STOm.r)+SD.r},rt=fx.tot/((p.div)||160),ccx=st.settings.ccnl||CCNL_DEF;
   const stoA=(STO.a||0)*rt*(1+ccx.mgFer/100),stoB=(STO.b||0)*rt*(1+ccx.mgNot/100),stoC=(STO.c||0)*rt*(1+ccx.mgNF/100),stoR=(STO.r||0)*rt*(1+ccx.mgFer/100),stoT=stoA+stoB+stoC-stoR;
   const variab=vv.straord+vv.notteInd+vv.fest+vv.az+(p.spez||0)+stoT;
   const UN=(st.settings.una||{})[mi]||[],unT=UN.reduce((a,x)=>a+(x.v||0),0);
@@ -649,17 +657,18 @@ function openSheet(i){
    '<details id="dT"'+((r[7]==='TRASFERTA'||r[7]==='NOTTE'||Object.keys(x).length)?' open':'')+'><summary>Trasferta, ticket e indennità</summary>'+
    '<div class="f" style="margin-top:8px"><label for="fL">Luogo trasferta / notte</label><input id="fL" type="text" value="'+esc(x.l||'')+'"></div>'+
    '<div class="grid" style="margin-top:10px"><div class="f" style="grid-column:1/-1"><label for="fTi">Inizio trasferta</label><input id="fTi" type="datetime-local" value="'+esc(x.ti&&x.ti.length>10?x.ti:'')+'"></div><div class="f" style="grid-column:1/-1"><label for="fTf">Fine trasferta</label><input id="fTf" type="datetime-local" value="'+esc(x.tf&&x.tf.length>10?x.tf:'')+'"></div>'+
+   '<div class="f" style="grid-column:1/-1"><label for="fPm">Pagata nella busta di (mese; vuoto = automatico, 2 mesi dopo)</label><input id="fPm" type="month" value="'+esc(x.pm||'')+'"></div>'+
    '<button type="button" class="btn" id="fillT" style="grid-column:1/-1;min-height:40px">Usa entrata e uscita del giorno</button><div class="note" style="grid-column:1/-1;margin:0">Per una trasferta di più giorni compila inizio e fine solo nel primo giorno. L\'indennità si ripartisce sui giorni da sola.</div>'+
    '<div class="f"><label for="fPr">Costo pranzo (€)</label><input id="fPr" type="text" inputmode="decimal" value="'+(x.pr?String(x.pr).replace('.',','):'')+'"></div><div class="f"><label for="fCe">Costo cena (€)</label><input id="fCe" type="text" inputmode="decimal" value="'+(x.ce?String(x.ce).replace('.',','):'')+'"></div></div>'+
    '<div class="f" style="margin-top:10px"><label for="fSe">Spese Extra (€)</label><input id="fSe" type="text" inputmode="decimal" value="'+(x.se?String(x.se).replace('.',','):'')+'"></div>'+
    '<div class="f" style="margin-top:10px"><label for="fTk">Ticket</label><select id="fTk"><option value="">Automatico (oltre 6 ore)</option>'+[0,1,2].map(n=>'<option value="'+n+'"'+(x.tk===n?' selected':'')+'>'+n+(n===1?' ticket':' ticket')+'</option>').join('')+'</select></div>'+
    '<label class="ck" for="fEs" style="margin-top:6px"><input type="checkbox" id="fEs"'+(x.es?' checked':'')+'><span>Trasferta estera</span></label>'+
    '<div style="margin-top:6px">'+IND.map(([k,n])=>'<label class="ck" for="i_'+k+'"><input type="checkbox" id="i_'+k+'"'+((x.ind||[]).includes(k)?' checked':'')+'><span>'+n+'</span><em>'+eur(ia[k])+'</em></label>').join('')+'</div></details>'+
-   '<div style="margin-top:12px;padding-top:6px;border-top:1px solid var(--line)"><div class="grid"><div class="f"><label for="fSo">Straordinario approvato (ore, es. 2,5 o 2:30)</label><input id="fSo" type="text" inputmode="decimal" value="'+(x.so?String(x.so).replace('.',','):'')+'"></div><div class="f"><label for="fSf">Fascia</label><select id="fSf"><option value="">Automatica</option><option value="a"'+(x.sf==='a'?' selected':'')+'>Feriale diurno</option><option value="b"'+(x.sf==='b'?' selected':'')+'>Notturno o festivo</option><option value="c"'+(x.sf==='c'?' selected':'')+'>Festivo notturno</option></select></div><div class="f"><label for="fSr">Ore recuperate (es. 2:30)</label><input id="fSr" type="text" inputmode="decimal" value="'+(x.sr?String(x.sr).replace('.',','):'')+'"></div></div><div class="note" style="margin:6px 0 0">Entra nella busta del mese successivo.</div></div>'+
+   '<div style="margin-top:12px;padding-top:6px;border-top:1px solid var(--line)"><div class="grid"><div class="f"><label for="fSo">Straordinario approvato (ore,minuti: 2,30 = 2 ore e 30)</label><input id="fSo" type="text" inputmode="decimal" value="'+(x.so?String(x.so).replace('.',','):'')+'"></div><div class="f"><label for="fSf">Fascia</label><select id="fSf"><option value="">Automatica</option><option value="a"'+(x.sf==='a'?' selected':'')+'>Feriale diurno</option><option value="b"'+(x.sf==='b'?' selected':'')+'>Notturno o festivo</option><option value="c"'+(x.sf==='c'?' selected':'')+'>Festivo notturno</option></select></div><div class="f"><label for="fSr">Ore recuperate (ore,minuti)</label><input id="fSr" type="text" inputmode="decimal" value="'+(x.sr?String(x.sr).replace('.',','):'')+'"></div></div><div class="note" style="margin:6px 0 0">Entra nella busta del mese successivo.</div></div>'+
    '<div class="btns"><button class="btn d" id="clr">Svuota</button><button class="btn" id="can">Annulla</button><button class="btn p" id="ok">Salva</button></div></div></div>';
   const read=()=>{const h=$('#fH').value.toUpperCase()||null;
     const a=[r[0],pt($('#fB').value),pt($('#fC').value),pt($('#fD').value),pt($('#fE').value),pt($('#fF').value),pt($('#fG').value),h,$('#fK').value||null,$('#fM').value||null,pt($('#fN').value)];
-    const ex={},l=$('#fL').value.trim();if(l)ex.l=l;if($('#fTi').value)ex.ti=$('#fTi').value;if($('#fTf').value)ex.tf=$('#fTf').value;
+    const ex={},l=$('#fL').value.trim();if(l)ex.l=l;if($('#fTi').value)ex.ti=$('#fTi').value;if($('#fTf').value)ex.tf=$('#fTf').value;if($('#fPm').value)ex.pm=$('#fPm').value;
     if(num($('#fPr').value)>0)ex.pr=num($('#fPr').value);if(num($('#fCe').value)>0)ex.ce=num($('#fCe').value);if(num($('#fSe').value)>0)ex.se=num($('#fSe').value);
     if($('#fTk').value!=='')ex.tk=+$('#fTk').value;
     if($('#fEs').checked)ex.es=true;
